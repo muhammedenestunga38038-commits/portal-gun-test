@@ -1,0 +1,23 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="portalgun"
+version="1.0.0"
+displayName="Portal Gun"
+description='''A portal gun inspired by the Portal games: place a blue and an orange portal and travel between them.'''
+
+[[dependencies.portalgun]]
+modId="forge"
+mandatory=true
+versionRange="[47,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.portalgun]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="BOTH"

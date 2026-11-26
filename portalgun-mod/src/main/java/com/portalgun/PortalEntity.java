@@ -1,0 +1,348 @@
+package com.portalgun;
+
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.decoration.HangingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.entity.EntityTypeTest;
+import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.network.NetworkHooks;
+import org.joml.Vector3f;
+
+/**
+ * Duvara/zemine/tavana yapisan 1x2'lik portal. Gorunumu parcacik ile cizilir.
+ * normal = portalin baktigi yon, up = portalin uzun (2 blok) ekseni.
+ */
+public class PortalEntity extends Entity {
+    public static final int BLUE = 0;
+    public static final int ORANGE = 1;
+
+    private static final String CD_TAG = "PortalGunCooldown";
+    private static final DustParticleOptions BLUE_DUST =
+            new DustParticleOptions(new Vector3f(0.1F, 0.55F, 1.0F), 1.0F);
+    private static final DustParticleOptions ORANGE_DUST =
+            new DustParticleOptions(new Vector3f(1.0F, 0.5F, 0.05F), 1.0F);
+
+    private int color = BLUE;
+    private Direction normal = Direction.NORTH;
+    private Direction up = Direction.UP;
+    private UUID owner = new UUID(0L, 0L);
+
+    public PortalEntity(EntityType<? extends PortalEntity> type, Level level) {
+        super(type, level);
+        this.noPhysics = true;
+    }
+
+    public void setup(int color, Direction normal, Direction up, UUID owner) {
+        this.color = color;
+        this.normal = normal;
+        this.up = up;
+        this.owner = owner;
+    }
+
+    public UUID getOwner() {
+        return owner;
+    }
+
+    // ---------------------------------------------------------------- yerlestirme
+
+    public static boolean place(ServerLevel level, Player player, int color) {
+        DustParticleOptions dust = color == BLUE ? BLUE_DUST : ORANGE_DUST;
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getViewVector(1.0F);
+        Vec3 end = eye.add(look.scale(64.0));
+        Vec3 start = eye.add(look.scale(0.8)).subtract(0, 0.25, 0);
+
+        BlockHitResult hit = level.clip(new ClipContext(eye, end,
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        level.playSound(null, player.blockPosition(), SoundEvents.ENDER_EYE_LAUNCH,
+                SoundSource.PLAYERS, 0.7F, color == BLUE ? 1.4F : 0.9F);
+        if (hit.getType() == HitResult.Type.MISS) {
+            beam(level, start, end, dust);
+            return false;
+        }
+        beam(level, start, hit.getLocation(), dust);
+
+        Direction n = hit.getDirection();
+        Direction u = n.getAxis().isVertical() ? player.getDirection() : Direction.UP;
+        BlockPos b1 = hit.getBlockPos();
+        boolean plusFirst = n.getAxis().isVertical()
+                || hit.getLocation().y - b1.getY() >= 0.5;
+
+        for (int s : plusFirst ? new int[] {1, -1} : new int[] {-1, 1}) {
+            BlockPos b2 = b1.relative(u, s);
+            if (!canHold(level, b1, n) || !canHold(level, b2, n)) {
+                continue;
+            }
+            Vec3 mid = Vec3.atCenterOf(b1).add(Vec3.atCenterOf(b2)).scale(0.5);
+            Vec3 center = mid.add(vec(n).scale(0.52));
+
+            // Baska bir portalin ustune gelmesin (kendi eski portali haric)
+            AABB area = new AABB(center, center).inflate(1.2);
+            boolean overlap = !level.getEntitiesOfClass(PortalEntity.class, area,
+                    p -> !(p.owner.equals(player.getUUID()) && p.color == color)
+                            && p.normal == n
+                            && p.getBoundingBox().getCenter().distanceTo(center) < 1.1).isEmpty();
+            if (overlap) {
+                return false;
+            }
+
+            removeOld(level.getServer(), player.getUUID(), color);
+            PortalEntity portal = PortalGunMod.PORTAL.get().create(level);
+            if (portal == null) {
+                return false;
+            }
+            portal.setup(color, n, u, player.getUUID());
+            portal.setPos(center.x, center.y - 0.05, center.z);
+            level.addFreshEntity(portal);
+            level.playSound(null, center.x, center.y, center.z, SoundEvents.AMETHYST_BLOCK_CHIME,
+                    SoundSource.PLAYERS, 1.0F, color == BLUE ? 1.6F : 0.8F);
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean canHold(ServerLevel level, BlockPos pos, Direction face) {
+        if (!level.getBlockState(pos).isFaceSturdy(level, pos, face)) {
+            return false;
+        }
+        BlockPos front = pos.relative(face);
+        return level.getBlockState(front).getCollisionShape(level, front).isEmpty();
+    }
+
+    private static void removeOld(MinecraftServer server, UUID owner, int color) {
+        for (ServerLevel l : server.getAllLevels()) {
+            List<? extends PortalEntity> old = l.getEntities(EntityTypeTest.forClass(PortalEntity.class),
+                    q -> q.owner.equals(owner) && q.color == color);
+            for (PortalEntity p : old) {
+                p.discard();
+            }
+        }
+    }
+
+    private static void beam(ServerLevel level, Vec3 from, Vec3 to, DustParticleOptions dust) {
+        Vec3 dir = to.subtract(from);
+        double len = dir.length();
+        if (len < 0.1) {
+            return;
+        }
+        Vec3 step = dir.normalize().scale(0.6);
+        int count = (int) Math.min(len / 0.6, 120);
+        for (int i = 0; i < count; i++) {
+            Vec3 p = from.add(step.scale(i));
+            level.sendParticles(dust, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+        }
+    }
+
+    private static Vec3 vec(Direction d) {
+        return new Vec3(d.getStepX(), d.getStepY(), d.getStepZ());
+    }
+
+    // ---------------------------------------------------------------- tick
+
+    @Override
+    public void tick() {
+        if (level().isClientSide) {
+            return;
+        }
+        ServerLevel sl = (ServerLevel) level();
+        long time = sl.getGameTime();
+
+        if (time % 10 == 0 && !stillValid(sl)) {
+            discard();
+            return;
+        }
+        if (time % 2 == 0) {
+            drawParticles(sl);
+        }
+
+        List<Entity> nearby = sl.getEntities(this, getBoundingBox().inflate(2.0),
+                e -> !(e instanceof PortalEntity) && !(e instanceof HangingEntity)
+                        && e.isAlive() && !e.isSpectator() && !e.isPassenger());
+        if (nearby.isEmpty()) {
+            return;
+        }
+
+        Vec3 c = getBoundingBox().getCenter();
+        Vec3 n = vec(normal);
+        Vec3 u = vec(up);
+        Vec3 r = n.cross(u);
+        PortalEntity partner = null;
+        boolean searched = false;
+
+        for (Entity e : nearby) {
+            if (!inZone(e, c, n, u, r)) {
+                continue;
+            }
+            CompoundTag data = e.getPersistentData();
+            if (data.getLong(CD_TAG) > time) {
+                data.putLong(CD_TAG, time + 10); // cikis portalinda dururken tekrar isinlanmasin
+                continue;
+            }
+            if (!searched) {
+                partner = findPartner(sl);
+                searched = true;
+            }
+            if (partner == null) {
+                continue;
+            }
+            send(e, partner, time);
+        }
+    }
+
+    private boolean inZone(Entity e, Vec3 c, Vec3 n, Vec3 u, Vec3 r) {
+        AABB b = e.getBoundingBox();
+        Vec3 rel = b.getCenter().subtract(c);
+        double size = switch (normal.getAxis()) {
+            case X -> b.getXsize();
+            case Y -> b.getYsize();
+            default -> b.getZsize();
+        };
+        double depth = rel.dot(n) - size / 2.0;
+        if (depth > 0.15 || depth < -0.6) {
+            return false;
+        }
+        return Math.abs(rel.dot(r)) <= 0.55 && Math.abs(rel.dot(u)) <= 1.0;
+    }
+
+    private PortalEntity findPartner(ServerLevel sl) {
+        List<? extends PortalEntity> list = sl.getEntities(EntityTypeTest.forClass(PortalEntity.class),
+                p -> p != this && p.isAlive() && p.owner.equals(owner) && p.color != color);
+        return list.isEmpty() ? null : list.get(0);
+    }
+
+    private void send(Entity e, PortalEntity exit, long now) {
+        Vec3 ec = exit.getBoundingBox().getCenter();
+        Direction en = exit.normal;
+        double w = e.getBbWidth();
+        double h = e.getBbHeight();
+
+        double x = ec.x;
+        double z = ec.z;
+        double y;
+        if (en.getAxis().isHorizontal()) {
+            x += en.getStepX() * (w / 2.0 + 0.1);
+            z += en.getStepZ() * (w / 2.0 + 0.1);
+            y = ec.y - 1.0; // portalin alt kenari
+        } else if (en == Direction.UP) {
+            y = ec.y + 0.05;
+        } else {
+            y = ec.y - h - 0.05;
+        }
+
+        float yaw = e.getYRot();
+        if (normal.getAxis().isHorizontal() && en.getAxis().isHorizontal()) {
+            yaw += en.toYRot() - normal.getOpposite().toYRot();
+        }
+
+        double speed = Math.min(Math.max(e.getDeltaMovement().length(), 0.35), 3.0);
+        Vec3 newVel = vec(en).scale(speed);
+
+        e.getPersistentData().putLong(CD_TAG, now + 10);
+        if (e instanceof ServerPlayer sp) {
+            sp.connection.teleport(x, y, z, yaw, e.getXRot());
+        } else {
+            e.moveTo(x, y, z, yaw, e.getXRot());
+        }
+        e.setDeltaMovement(newVel);
+        e.hurtMarked = true;
+        e.fallDistance = 0.0F;
+
+        level().playSound(null, x, y, z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.NEUTRAL, 0.6F, 1.3F);
+    }
+
+    private boolean stillValid(ServerLevel sl) {
+        Vec3 c = getBoundingBox().getCenter();
+        Vec3 base = c.subtract(vec(normal).scale(0.52));
+        Vec3 u = vec(up);
+        for (int s : new int[] {1, -1}) {
+            BlockPos p = BlockPos.containing(base.add(u.scale(0.5 * s)));
+            if (!sl.getBlockState(p).isFaceSturdy(sl, p, normal)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void drawParticles(ServerLevel sl) {
+        Vec3 c = getBoundingBox().getCenter();
+        Vec3 u = vec(up);
+        Vec3 r = vec(normal).cross(u);
+        DustParticleOptions dust = color == BLUE ? BLUE_DUST : ORANGE_DUST;
+        int points = 24;
+        for (int i = 0; i < points; i++) {
+            double a = i * Math.PI * 2.0 / points;
+            Vec3 p = c.add(r.scale(0.5 * Math.cos(a))).add(u.scale(Math.sin(a)));
+            sl.sendParticles(dust, p.x, p.y, p.z, 1, 0, 0, 0, 0);
+        }
+    }
+
+    // ---------------------------------------------------------------- entity boilerplate
+
+    @Override
+    protected void defineSynchedData() {
+    }
+
+    @Override
+    protected void readAdditionalSaveData(CompoundTag tag) {
+        color = tag.getInt("Color");
+        normal = Direction.from3DDataValue(tag.getInt("Normal"));
+        up = Direction.from3DDataValue(tag.getInt("Up"));
+        if (tag.hasUUID("Owner")) {
+            owner = tag.getUUID("Owner");
+        }
+    }
+
+    @Override
+    protected void addAdditionalSaveData(CompoundTag tag) {
+        tag.putInt("Color", color);
+        tag.putInt("Normal", normal.get3DDataValue());
+        tag.putInt("Up", up.get3DDataValue());
+        tag.putUUID("Owner", owner);
+    }
+
+    @Override
+    public boolean isNoGravity() {
+        return true;
+    }
+
+    @Override
+    public boolean isPickable() {
+        return false;
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        return false;
+    }
+
+    @Override
+    public PushReaction getPistonPushReaction() {
+        return PushReaction.IGNORE;
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getAddEntityPacket() {
+        return NetworkHooks.getEntitySpawningPacket(this);
+    }
+}
