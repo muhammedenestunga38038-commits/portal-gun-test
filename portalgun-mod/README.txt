@@ -1,14 +1,29 @@
-Portal Gun (Forge 1.20.1)
-1) JDK 17 kur.
-2) Forge 1.20.1 MDK'yi indir, icindeki "gradlew", "gradlew.bat" ve "gradle" klasorunu bu klasore kopyala.
-3) Bu klasorde:  gradlew build
-4) Jar: build/libs/portalgun-1.0.0.jar  -> mods klasorune at (Forge 1.20.1).
-Kullanim: Sag tik = mor portal, Sol tik (veya Shift + sag tik) = pembe portal.
+PORTAL GUN 2.0  (Minecraft Java 1.20.1, Forge 47.3.0, Java 17)
+===============================================================
 
-GitHub ile derleme (bilgisayarda Java kurmadan):
-1) github.com'da ucretsiz hesap ac, yeni bir bos repo olustur.
-2) Bu klasorun icindekileri (".github" klasoru dahil) repoya yukle.
-3) Repo > Actions sekmesi > "Build mod" calismasi bitince > Artifacts > portalgun-jar'i indir (zip icinde jar var).
+KULLANIM
+  Sag tik ............ mor portal
+  Sol tik ............ pembe portal (Shift + sag tik de calisir)
+  V tusu (elde) ...... Overdrive ac/kapat  (Ayarlar > Kontroller > "Portal Gun 2.0" ile degistirilebilir)
+  Yaratici envanter .. "Portal Gun 2.0" sekmesi
+  Tarif .............. lapis, ender incisi, turuncu boya, 3 demir, kizil tas (LEO / III / _R_)
 
-Portal Gun 2.0: reference/portal_gun_2_concept.png konsept gorseli. Silah 3D modeli:
-assets/portalgun/models/item/portal_gun.json (Blockbench ile acilip duzenlenebilir; elde duruslari "Display" sekmesinden ayarlanir).
+OVERDRIVE (gercek oyun etkisi)
+  - Atis bekleme suresi 6 tick -> 2 tick
+  - Menzil 64 -> 128 blok
+  - Overdrive ile acilan portaldan cikinca 1.5x firlatma hizi
+  - Daha yogun parcacik, daha hizli halkalar, pembe enerji rengi, ekranda "OVERDRIVE"
+
+DERLEME
+  Yol A - GitHub (bilgisayarda Java gerekmez):
+    1) Bos bir GitHub deposu ac, bu klasorun icindekileri (".github" dahil) yukle.
+    2) Actions sekmesi > "Build mod" bitince > Artifacts > portalgun-jar'i indir (icinde .jar var).
+  Yol B - Kendi bilgisayarinda (JDK 17 + internet):
+    Linux/Mac:  sh gradlew build        Windows:  gradlew.bat build
+    (gradlew, eksik olan gradle-wrapper.jar'i resmi Gradle deposundan kendisi indirir)
+    Cikti: build/libs/portalgun-1.0.0.jar  ->  Forge 1.20.1 "mods" klasorune at.
+
+KLASORLER
+  reference/                           konsept gorsel
+  src/main/java/com/portalgun/         kod (PortalGunRenderer = silah modeli/animasyonlari)
+  src/main/resources/assets/portalgun  dokular, sesler (sounds/*.ogg), dil dosyalari

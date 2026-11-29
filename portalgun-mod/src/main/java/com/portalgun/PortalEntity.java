@@ -1,6 +1,7 @@
 package com.portalgun;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -8,15 +9,15 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -36,24 +37,30 @@ import net.minecraftforge.network.NetworkHooks;
 import org.joml.Vector3f;
 
 /**
- * Duvara/zemine/tavana yapisan 1x2'lik portal. Gorunumu parcacik ile cizilir.
+ * Duvara/zemine/tavana yapisan 1x2'lik portal. Gorunumu PortalRenderer cizer.
  * normal = portalin baktigi yon, up = portalin uzun (2 blok) ekseni.
+ * BLUE = mor (sag tik), ORANGE = pembe (sol tik) portal.
  */
 public class PortalEntity extends Entity {
     public static final int BLUE = 0;
     public static final int ORANGE = 1;
 
     private static final String CD_TAG = "PortalGunCooldown";
+    private static final DustParticleOptions BLUE_DUST =
+            new DustParticleOptions(new Vector3f(0.55F, 0.25F, 1.0F), 1.0F);
+    private static final DustParticleOptions ORANGE_DUST =
+            new DustParticleOptions(new Vector3f(1.0F, 0.3F, 0.8F), 1.0F);
+
     private static final EntityDataAccessor<Integer> DATA_COLOR =
             SynchedEntityData.defineId(PortalEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_NORMAL =
             SynchedEntityData.defineId(PortalEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_UP =
             SynchedEntityData.defineId(PortalEntity.class, EntityDataSerializers.INT);
-    private static final DustParticleOptions BLUE_DUST =
-            new DustParticleOptions(new Vector3f(0.55F, 0.25F, 1.0F), 1.0F);
-    private static final DustParticleOptions ORANGE_DUST =
-            new DustParticleOptions(new Vector3f(1.0F, 0.3F, 0.8F), 1.0F);
+    private static final EntityDataAccessor<Boolean> DATA_BOOST =
+            SynchedEntityData.defineId(PortalEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Optional<UUID>> DATA_OWNER =
+            SynchedEntityData.defineId(PortalEntity.class, EntityDataSerializers.OPTIONAL_UUID);
 
     private int color = BLUE;
     private Direction normal = Direction.NORTH;
@@ -65,7 +72,7 @@ public class PortalEntity extends Entity {
         this.noPhysics = true;
     }
 
-    public void setup(int color, Direction normal, Direction up, UUID owner) {
+    public void setup(int color, Direction normal, Direction up, UUID owner, boolean boost) {
         this.color = color;
         this.normal = normal;
         this.up = up;
@@ -73,13 +80,15 @@ public class PortalEntity extends Entity {
         this.entityData.set(DATA_COLOR, color);
         this.entityData.set(DATA_NORMAL, normal.get3DDataValue());
         this.entityData.set(DATA_UP, up.get3DDataValue());
+        this.entityData.set(DATA_BOOST, boost);
+        this.entityData.set(DATA_OWNER, Optional.of(owner));
     }
 
     public UUID getOwner() {
         return owner;
     }
 
-    // Istemci tarafi (renderer) bunlari senkron veriden okur.
+    // Istemci tarafi (renderer, ekran) bunlari senkron veriden okur.
     public int getColor() {
         return this.entityData.get(DATA_COLOR);
     }
@@ -92,24 +101,40 @@ public class PortalEntity extends Entity {
         return Direction.from3DDataValue(this.entityData.get(DATA_UP));
     }
 
+    public boolean isBoosted() {
+        return this.entityData.get(DATA_BOOST);
+    }
+
+    public UUID getSyncedOwner() {
+        return this.entityData.get(DATA_OWNER).orElse(null);
+    }
+
     // ---------------------------------------------------------------- yerlestirme
 
-    public static boolean place(ServerLevel level, Player player, int color) {
+    public static boolean place(ServerLevel level, Player player, int color, boolean overdrive) {
         DustParticleOptions dust = color == BLUE ? BLUE_DUST : ORANGE_DUST;
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getViewVector(1.0F);
-        Vec3 end = eye.add(look.scale(64.0));
+        double range = overdrive ? 128.0 : 64.0;
+        Vec3 end = eye.add(look.scale(range));
         Vec3 start = eye.add(look.scale(0.8)).subtract(0, 0.25, 0);
 
         BlockHitResult hit = level.clip(new ClipContext(eye, end,
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-        level.playSound(null, player.blockPosition(), SoundEvents.ENDER_EYE_LAUNCH,
-                SoundSource.PLAYERS, 0.7F, color == BLUE ? 1.4F : 0.9F);
+
+        // Ateslemeler: namlu patlamasi (mor + pembe) ve sesler
+        muzzleBurst(level, start, overdrive);
+        play(level, player.getX(), player.getY(), player.getZ(), ModSounds.FIRE.get(), 0.8F, color == BLUE ? 1.1F : 0.9F);
+        play(level, player.getX(), player.getY(), player.getZ(), ModSounds.FIRE_ZAP.get(), 0.6F, 1.0F);
+        if (overdrive) {
+            play(level, player.getX(), player.getY(), player.getZ(), ModSounds.FIRE_OVERDRIVE.get(), 0.8F, 1.0F);
+        }
+
         if (hit.getType() == HitResult.Type.MISS) {
-            beam(level, start, end, dust);
+            beam(level, start, end, dust, overdrive);
             return false;
         }
-        beam(level, start, hit.getLocation(), dust);
+        beam(level, start, hit.getLocation(), dust, overdrive);
 
         Direction n = hit.getDirection();
         Direction u = n.getAxis().isVertical() ? player.getDirection() : Direction.UP;
@@ -132,6 +157,7 @@ public class PortalEntity extends Entity {
                             && p.normal == n
                             && p.getBoundingBox().getCenter().distanceTo(center) < 1.1).isEmpty();
             if (overlap) {
+                play(level, center.x, center.y, center.z, ModSounds.FAIL.get(), 0.7F, 1.0F);
                 return false;
             }
 
@@ -140,18 +166,32 @@ public class PortalEntity extends Entity {
             if (portal == null) {
                 return false;
             }
-            portal.setup(color, n, u, player.getUUID());
+            portal.setup(color, n, u, player.getUUID(), overdrive);
             portal.setPos(center.x, center.y - 0.05, center.z);
             level.addFreshEntity(portal);
+
             Vec3 fp = center.add(vec(n).scale(0.3));
-            level.sendParticles(ParticleTypes.REVERSE_PORTAL, fp.x, fp.y, fp.z, 30, 0.35, 0.7, 0.35, 0.08);
+            level.sendParticles(ParticleTypes.REVERSE_PORTAL, fp.x, fp.y, fp.z, overdrive ? 50 : 30, 0.35, 0.7, 0.35, 0.08);
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OBSIDIAN.defaultBlockState()),
-                    fp.x, fp.y, fp.z, 14, 0.3, 0.6, 0.3, 0.12);
-            level.playSound(null, center.x, center.y, center.z, SoundEvents.AMETHYST_BLOCK_CHIME,
-                    SoundSource.PLAYERS, 1.0F, color == BLUE ? 1.6F : 0.8F);
+                    fp.x, fp.y, fp.z, overdrive ? 24 : 14, 0.3, 0.6, 0.3, 0.12);
+            play(level, center.x, center.y, center.z, ModSounds.PORTAL_OPEN.get(), 0.9F, color == BLUE ? 1.0F : 0.85F);
             return true;
         }
+        play(level, player.getX(), player.getY(), player.getZ(), ModSounds.FAIL.get(), 0.7F, 1.0F);
         return false;
+    }
+
+    private static void play(ServerLevel level, double x, double y, double z, SoundEvent event, float volume, float pitch) {
+        level.playSound(null, x, y, z, event, SoundSource.PLAYERS, volume, pitch);
+    }
+
+    private static void muzzleBurst(ServerLevel level, Vec3 p, boolean overdrive) {
+        int count = overdrive ? 14 : 6;
+        level.sendParticles(BLUE_DUST, p.x, p.y, p.z, count, 0.12, 0.12, 0.12, 0.05);
+        level.sendParticles(ORANGE_DUST, p.x, p.y, p.z, count, 0.12, 0.12, 0.12, 0.05);
+        if (overdrive) {
+            level.sendParticles(ParticleTypes.REVERSE_PORTAL, p.x, p.y, p.z, 10, 0.15, 0.15, 0.15, 0.2);
+        }
     }
 
     private static boolean canHold(ServerLevel level, BlockPos pos, Direction face) {
@@ -172,14 +212,14 @@ public class PortalEntity extends Entity {
         }
     }
 
-    private static void beam(ServerLevel level, Vec3 from, Vec3 to, DustParticleOptions dust) {
+    private static void beam(ServerLevel level, Vec3 from, Vec3 to, DustParticleOptions dust, boolean overdrive) {
         Vec3 dir = to.subtract(from);
         double len = dir.length();
         if (len < 0.1) {
             return;
         }
         Vec3 step = dir.normalize().scale(0.6);
-        int count = (int) Math.min(len / 0.6, 120);
+        int count = (int) Math.min(len / 0.6, overdrive ? 220 : 120);
         for (int i = 0; i < count; i++) {
             Vec3 p = from.add(step.scale(i));
             level.sendParticles(dust, p.x, p.y, p.z, 1, 0, 0, 0, 0);
@@ -287,7 +327,13 @@ public class PortalEntity extends Entity {
             yaw += en.toYRot() - normal.getOpposite().toYRot();
         }
 
-        double speed = Math.min(Math.max(e.getDeltaMovement().length(), 0.35), 3.0);
+        // Overdrive ile acilmis cikis portali: daha guclu firlatma
+        boolean boosted = exit.isBoosted();
+        double speed = Math.max(e.getDeltaMovement().length(), boosted ? 0.55 : 0.35);
+        if (boosted) {
+            speed *= 1.5;
+        }
+        speed = Math.min(speed, 3.5);
         Vec3 newVel = vec(en).scale(speed);
 
         e.getPersistentData().putLong(CD_TAG, now + 10);
@@ -300,8 +346,9 @@ public class PortalEntity extends Entity {
         e.hurtMarked = true;
         e.fallDistance = 0.0F;
 
-        level().playSound(null, x, y, z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.NEUTRAL, 0.6F, 1.3F);
-        ((ServerLevel) level()).sendParticles(ParticleTypes.REVERSE_PORTAL, x, y + h / 2.0, z, 20, 0.3, 0.5, 0.3, 0.1);
+        ServerLevel sl = (ServerLevel) level();
+        play(sl, x, y, z, ModSounds.TELEPORT.get(), 0.7F, 1.0F);
+        sl.sendParticles(ParticleTypes.REVERSE_PORTAL, x, y + h / 2.0, z, boosted ? 36 : 20, 0.3, 0.5, 0.3, 0.1);
     }
 
     private boolean stillValid(ServerLevel sl) {
@@ -322,12 +369,32 @@ public class PortalEntity extends Entity {
         Vec3 u = vec(up);
         Vec3 r = vec(normal).cross(u);
         DustParticleOptions dust = color == BLUE ? BLUE_DUST : ORANGE_DUST;
-        for (int i = 0; i < 4; i++) {
+        boolean boosted = isBoosted();
+        int count = boosted ? 8 : 4;
+        for (int i = 0; i < count; i++) {
             double a = random.nextDouble() * Math.PI * 2.0;
             Vec3 p = c.add(r.scale(0.5 * Math.cos(a))).add(u.scale(Math.sin(a)));
             sl.sendParticles(dust, p.x, p.y, p.z, 1, 0.05, 0.05, 0.05, 0.0);
         }
-        sl.sendParticles(ParticleTypes.PORTAL, c.x, c.y, c.z, 2, 0.3, 0.6, 0.3, 0.15);
+        sl.sendParticles(ParticleTypes.PORTAL, c.x, c.y, c.z, boosted ? 5 : 2, 0.3, 0.6, 0.3, 0.15);
+    }
+
+    // ---------------------------------------------------------------- gorunurluk duzeltmesi
+
+    /**
+     * HATA DUZELTMESI: Varsayilan Entity#shouldRenderAtSqrDistance, kutu boyutunu (0.1) 64 ile carpip
+     * ~6 blok sonrasinda varligi cizmeyi birakir; parcaciklar ayri sistem oldugu icin gorunmeye devam
+     * ediyordu. Portali artik 512 bloga kadar ciziyoruz (istemcinin yukledigi chunk'larla sinirli).
+     */
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distanceSqr) {
+        return distanceSqr < 512.0 * 512.0;
+    }
+
+    /** Kucuk kutu yerine portalin gercek boyutu (1x2) icin frustum culling kutusu. */
+    @Override
+    public AABB getBoundingBoxForCulling() {
+        return getBoundingBox().inflate(1.6);
     }
 
     // ---------------------------------------------------------------- entity boilerplate
@@ -337,6 +404,8 @@ public class PortalEntity extends Entity {
         this.entityData.define(DATA_COLOR, 0);
         this.entityData.define(DATA_NORMAL, Direction.NORTH.get3DDataValue());
         this.entityData.define(DATA_UP, Direction.UP.get3DDataValue());
+        this.entityData.define(DATA_BOOST, false);
+        this.entityData.define(DATA_OWNER, Optional.empty());
     }
 
     @Override
@@ -350,6 +419,8 @@ public class PortalEntity extends Entity {
         this.entityData.set(DATA_COLOR, color);
         this.entityData.set(DATA_NORMAL, normal.get3DDataValue());
         this.entityData.set(DATA_UP, up.get3DDataValue());
+        this.entityData.set(DATA_BOOST, tag.getBoolean("Boost"));
+        this.entityData.set(DATA_OWNER, Optional.of(owner));
     }
 
     @Override
@@ -358,6 +429,7 @@ public class PortalEntity extends Entity {
         tag.putInt("Normal", normal.get3DDataValue());
         tag.putInt("Up", up.get3DDataValue());
         tag.putUUID("Owner", owner);
+        tag.putBoolean("Boost", isBoosted());
     }
 
     @Override
@@ -378,11 +450,6 @@ public class PortalEntity extends Entity {
     @Override
     public PushReaction getPistonPushReaction() {
         return PushReaction.IGNORE;
-    }
-
-    @Override
-    public AABB getBoundingBoxForCulling() {
-        return getBoundingBox().inflate(1.6);
     }
 
     @Override

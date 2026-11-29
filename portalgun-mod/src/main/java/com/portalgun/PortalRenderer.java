@@ -45,10 +45,11 @@ public class PortalRenderer extends EntityRenderer<PortalEntity> {
         Vec3 rv = nv.cross(uv);
 
         double time = entity.level().getGameTime() + partialTick;
-        int frame = ((int) (time * 0.5)) % FRAMES;
+        boolean boost = entity.isBoosted();
+        int frame = ((int) (time * (boost ? 1.0 : 0.5))) % FRAMES;
         ResourceLocation tex = (entity.getColor() == PortalEntity.BLUE ? VIOLET : PINK)[frame];
 
-        double pulse = 1.0 + 0.025 * Math.sin(time * 0.25);
+        double pulse = 1.0 + (boost ? 0.05 : 0.025) * Math.sin(time * (boost ? 0.5 : 0.25));
         int alpha = (int) (235 + 20 * Math.sin(time * 0.17));
         // Dokuda oval, kenarlarin %88'ini kaplar; 0.5 x 1.0'lik portal icin tum kareyi buyut.
         double hw = (0.5 / 0.88) * pulse;

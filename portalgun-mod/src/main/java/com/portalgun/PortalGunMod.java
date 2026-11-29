@@ -1,12 +1,14 @@
 package com.portalgun;
 
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -22,6 +24,8 @@ public class PortalGunMod {
             DeferredRegister.create(ForgeRegistries.ITEMS, MODID);
     public static final DeferredRegister<EntityType<?>> ENTITIES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, MODID);
+    public static final DeferredRegister<CreativeModeTab> TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
 
     public static final RegistryObject<Item> PORTAL_GUN = ITEMS.register("portal_gun",
             () -> new PortalGunItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
@@ -29,27 +33,38 @@ public class PortalGunMod {
     public static final RegistryObject<EntityType<PortalEntity>> PORTAL = ENTITIES.register("portal",
             () -> EntityType.Builder.<PortalEntity>of(PortalEntity::new, MobCategory.MISC)
                     .sized(0.1F, 0.1F)
-                    .clientTrackingRange(10)
+                    .clientTrackingRange(32)
                     .updateInterval(20)
                     .fireImmune()
                     .noSummon()
                     .build("portal"));
 
+    /** Yaratici envanterde kendi sekmesi. Modun butun esyalari (sonradan eklenenler dahil) otomatik girer. */
+    public static final RegistryObject<CreativeModeTab> TAB = TABS.register("portal_gun_2",
+            () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.portalgun"))
+                    .icon(() -> {
+                        ItemStack icon = new ItemStack(PORTAL_GUN.get());
+                        icon.getOrCreateTag().putBoolean(PortalGunItem.TAG_OVERDRIVE, true);
+                        return icon;
+                    })
+                    .displayItems((parameters, output) -> {
+                        for (RegistryObject<Item> entry : ITEMS.getEntries()) {
+                            output.accept(entry.get());
+                        }
+                    })
+                    .build());
+
     public PortalGunMod() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
         ITEMS.register(bus);
         ENTITIES.register(bus);
-        bus.addListener(this::addCreative);
+        ModSounds.SOUNDS.register(bus);
+        TABS.register(bus);
         bus.addListener(this::commonSetup);
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(ModNetwork::register);
-    }
-
-    private void addCreative(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
-            event.accept(PORTAL_GUN);
-        }
     }
 }

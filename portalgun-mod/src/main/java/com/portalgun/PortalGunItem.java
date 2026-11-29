@@ -1,7 +1,9 @@
 package com.portalgun;
 
 import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -14,9 +16,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 import org.jetbrains.annotations.Nullable;
 
 public class PortalGunItem extends Item {
+    public static final String TAG_OVERDRIVE = "Overdrive";
+
     public PortalGunItem(Properties properties) {
         super(properties);
     }
@@ -26,27 +31,49 @@ public class PortalGunItem extends Item {
                 || player.getOffhandItem().getItem() instanceof PortalGunItem;
     }
 
+    /** Oyuncunun elindeki silah (ana el once). Yoksa ItemStack.EMPTY. */
+    public static ItemStack heldGun(Player player) {
+        ItemStack main = player.getMainHandItem();
+        if (main.getItem() instanceof PortalGunItem) {
+            return main;
+        }
+        ItemStack off = player.getOffhandItem();
+        if (off.getItem() instanceof PortalGunItem) {
+            return off;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    public static boolean isOverdrive(ItemStack stack) {
+        return stack.hasTag() && stack.getTag().getBoolean(TAG_OVERDRIVE);
+    }
+
     /** Sunucuda portal atar (sag tik, sol tik ve paket buradan gecer). */
     public static void shoot(ServerPlayer player, int color) {
-        if (!isHolding(player)) {
+        ItemStack stack = heldGun(player);
+        if (stack.isEmpty()) {
             return;
         }
-        Item gun = PortalGunMod.PORTAL_GUN.get();
+        Item gun = stack.getItem();
         if (player.getCooldowns().isOnCooldown(gun)) {
             return;
         }
-        boolean ok = PortalEntity.place((ServerLevel) player.level(), player, color);
+        boolean overdrive = isOverdrive(stack);
+        boolean ok = PortalEntity.place((ServerLevel) player.level(), player, color, overdrive);
         if (!ok) {
             player.displayClientMessage(Component.translatable("message.portalgun.invalid"), true);
         }
-        player.getCooldowns().addCooldown(gun, 6);
+        player.getCooldowns().addCooldown(gun, overdrive ? 2 : 6);
     }
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        int color = player.isShiftKeyDown() ? PortalEntity.ORANGE : PortalEntity.BLUE;
         if (player instanceof ServerPlayer sp) {
-            shoot(sp, player.isShiftKeyDown() ? PortalEntity.ORANGE : PortalEntity.BLUE);
+            shoot(sp, color);
+        } else if (level.isClientSide()) {
+            GunState.fired(level.getGameTime(), color); // sadece animasyon icin
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }
@@ -57,14 +84,23 @@ public class PortalGunItem extends Item {
     }
 
     @Override
-    public boolean isFoil(ItemStack stack) {
-        return true; // mor "portal enerjisi" parlamasi
-    }
-
-    @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         tooltip.add(Component.translatable("tooltip.portalgun.lore").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         tooltip.add(Component.translatable("tooltip.portalgun.blue").withStyle(ChatFormatting.DARK_PURPLE));
         tooltip.add(Component.translatable("tooltip.portalgun.orange").withStyle(ChatFormatting.LIGHT_PURPLE));
+        tooltip.add(Component.translatable("tooltip.portalgun.overdrive_key").withStyle(ChatFormatting.GRAY));
+        if (isOverdrive(stack)) {
+            tooltip.add(Component.translatable("tooltip.portalgun.overdrive_active").withStyle(ChatFormatting.RED));
+        }
+    }
+
+    @Override
+    public void initializeClient(Consumer<IClientItemExtensions> consumer) {
+        consumer.accept(new IClientItemExtensions() {
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                return PortalGunRenderer.getInstance();
+            }
+        });
     }
 }

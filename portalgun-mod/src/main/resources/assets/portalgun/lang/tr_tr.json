@@ -1,8 +1,22 @@
 {
-  "item.portalgun.portal_gun": "Portal Silahı",
+  "item.portalgun.portal_gun": "Portal Silahı 2.0",
   "entity.portalgun.portal": "Portal",
+  "itemGroup.portalgun": "Portal Gun 2.0",
+  "key.portalgun.overdrive": "Overdrive'ı Aç/Kapat",
+  "key.categories.portalgun": "Portal Gun 2.0",
   "message.portalgun.invalid": "Portal için önü boş, 1x2 düz ve sağlam bir yüzey gerekir.",
+  "message.portalgun.overdrive_on": "OVERDRIVE AÇIK",
+  "message.portalgun.overdrive_off": "Overdrive kapalı",
   "tooltip.portalgun.lore": "Başka bir boyuta adım at...",
   "tooltip.portalgun.blue": "Sağ tık: mor portal",
-  "tooltip.portalgun.orange": "Sol tık (veya Shift + sağ tık): pembe portal"
+  "tooltip.portalgun.orange": "Sol tık (veya Shift + sağ tık): pembe portal",
+  "tooltip.portalgun.overdrive_key": "Elindeyken V: Overdrive aç/kapat",
+  "tooltip.portalgun.overdrive_active": "OVERDRIVE AKTİF: hızlı atış, 2x menzil, güçlendirilmiş çıkış",
+  "subtitles.portalgun.fire": "Portal Silahı ateşlenir",
+  "subtitles.portalgun.fire_overdrive": "Portal Silahı aşırı yüklenir",
+  "subtitles.portalgun.portal_open": "Portal açılır",
+  "subtitles.portalgun.teleport": "Portal vınlar",
+  "subtitles.portalgun.overdrive_on": "Overdrive devrede",
+  "subtitles.portalgun.overdrive_off": "Overdrive devre dışı",
+  "subtitles.portalgun.fail": "Portal Silahı sönüyor"
 }
