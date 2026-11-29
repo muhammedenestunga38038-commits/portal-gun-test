@@ -1,0 +1,23 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="portalgun"
+version="1.0.0"
+displayName="Dimensional Nexus"
+description='''Dimensional Nexus adds the Nexus Blaster, a portal gun: place a violet and a pink portal and travel between them. Features an Overdrive mode, animated energy core and a digital display.'''
+
+[[dependencies.portalgun]]
+modId="forge"
+mandatory=true
+versionRange="[47,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.portalgun]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="BOTH"
