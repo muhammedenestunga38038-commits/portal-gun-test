@@ -24,11 +24,11 @@ jobs:
           gradle-version: '8.10.2'
 
       - name: Build with Gradle
-        working-directory: portalgun-mod
+        working-directory: dimensional-nexus
         run: gradle build --no-daemon
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: portalgun-mod-jar
-          path: portalgun-mod/build/libs/*.jar
+          name: dimensional-nexus-jar
+          path: dimensional-nexus/build/libs/*.jar
