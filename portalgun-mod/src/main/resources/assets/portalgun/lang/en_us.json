@@ -2,6 +2,7 @@
   "item.portalgun.portal_gun": "Portal Gun",
   "entity.portalgun.portal": "Portal",
   "message.portalgun.invalid": "Portals need a solid 1x2 surface with free space in front.",
-  "tooltip.portalgun.blue": "Right click: blue portal",
-  "tooltip.portalgun.orange": "Shift + right click: orange portal"
+  "tooltip.portalgun.lore": "Step into another dimension...",
+  "tooltip.portalgun.blue": "Right click: violet portal",
+  "tooltip.portalgun.orange": "Left click (or Shift + right click): pink portal"
 }

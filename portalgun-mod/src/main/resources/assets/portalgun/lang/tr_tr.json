@@ -2,6 +2,7 @@
   "item.portalgun.portal_gun": "Portal Silahı",
   "entity.portalgun.portal": "Portal",
   "message.portalgun.invalid": "Portal için önü boş, 1x2 düz ve sağlam bir yüzey gerekir.",
-  "tooltip.portalgun.blue": "Sağ tık: mavi portal",
-  "tooltip.portalgun.orange": "Shift + sağ tık: turuncu portal"
+  "tooltip.portalgun.lore": "Başka bir boyuta adım at...",
+  "tooltip.portalgun.blue": "Sağ tık: mor portal",
+  "tooltip.portalgun.orange": "Sol tık (veya Shift + sağ tık): pembe portal"
 }
