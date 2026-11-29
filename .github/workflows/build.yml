@@ -24,11 +24,11 @@ jobs:
           gradle-version: '8.10.2'
 
       - name: Build with Gradle
-        working-directory: dimensional-nexus
+        working-directory: "Dimensional Nexus"
         run: gradle build --no-daemon
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: dimensional-nexus-jar
-          path: dimensional-nexus/build/libs/*.jar
+          path: "Dimensional Nexus/build/libs/*.jar"
