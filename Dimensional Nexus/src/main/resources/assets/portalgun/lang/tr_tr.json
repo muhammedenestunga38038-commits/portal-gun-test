@@ -42,5 +42,8 @@
   "screen.portalgun.off": "KAPALI",
   "screen.portalgun.toggle_overdrive": "Overdrive'ı Aç/Kapat",
   "screen.portalgun.close_portals": "Portalları Kapat",
-  "screen.portalgun.close": "Ekranı Kapat"
+  "screen.portalgun.close": "Ekranı Kapat",
+  "screen.portalgun.hint": "Panel düğmelerine tıkla (kapatmak için %s veya Esc)",
+  "screen.portalgun.violet_short": "Mor",
+  "screen.portalgun.pink_short": "Pembe"
 }

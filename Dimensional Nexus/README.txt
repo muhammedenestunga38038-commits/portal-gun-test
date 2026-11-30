@@ -6,7 +6,8 @@ KULLANIM
   Sol tik ............ pembe portal (Shift + sag tik de calisir)
   V tusu (elde) ...... Overdrive ac/kapat
   B tusu ............. Aktif portallarini kapat
-  R tusu (elde) ...... Buyuk dijital ekran arayuzu (Overdrive ac/kapat, Portallari kapat)
+  R tusu (elde) ...... Silahi kendine yaklastirip ust panele bak: panelde "Overdrive" ve "Portallari Kapat"
+                       dugmelerine fareyle tikla (R veya Esc ile kapanir). Ayri pencere yok, dugmeler silahin uzerinde.
   (iki tus da Ayarlar > Kontroller > "Dimensional Nexus" altindan degistirilebilir)
   Yaratici envanter .. "Dimensional Nexus" sekmesi
   Tarif .............. lapis, ender incisi, turuncu boya, 3 demir, kizil tas (LEO / III / _R_)
@@ -36,3 +37,7 @@ DIL: Ingilizce ve Turkce (en_us.json, tr_tr.json). Mod adi Turkce'de de "Dimensi
 
 IKI ELLE TUTUS: 3. sahista iki kol silaha uzanir (geri tepme ve yuruyus salinimi dahil); 1. sahista iki el skininle cizilir.
 PORTAL YUZEYI: tavan, zemin ve duvarda tam (1x1x1) bloklar; SlabBlock (yarim blok) haric.
+
+ATIS: kisa geri tepme + namlu kalkisi, parcaciklar namlu ucundan ileri firlar.
+NOT: Panel dugmeleri calismazsa V (Overdrive) ve B (Portallari kapat) tuslari her zaman calisir.
+Klasor adi "Dimensional Nexus"tur; Gradle yolda bosluk sevmezse klasoru gecici olarak "Dimensional-Nexus" yap.

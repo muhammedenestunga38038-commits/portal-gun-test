@@ -1,9 +1,11 @@
 package com.portalgun;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
@@ -11,18 +13,27 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Matrix3f;
+import org.joml.Matrix4f;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
 
 /**
- * Portal Gun 2.0 modelini kodla cizer: gercek 3D kutular (gövde, ray, vida, panel, havalandirma),
- * donen enerji cekirdegi, donen enerji halkalari ve dijital ekran. Hepsi dinamik oldugu icin
- * sabit JSON modeli yerine BEWLR kullanilir.
+ * Nexus Blaster modelini kodla cizer: gercek 3D kutular (govde, ray, vida, panel, havalandirma),
+ * donen enerji cekirdegi, donen enerji halkalari ve ust panel. Hepsi dinamik oldugu icin sabit JSON modeli
+ * yerine BEWLR kullanilir.
  *
  * Koordinatlar "silah uzayinda" (0-16 birim): namlu +X, ust +Y, genislik Z (merkez z=8).
+ *
+ * Ust panel: normalde sadece temiz LED gostergeler gosterir. R tusuna basilinca silah kameraya yaklasir,
+ * panel yuzunu oyuncuya doner ve uzerindeki dugmeler (Overdrive / Portallari Kapat) buyuk, okunur ve
+ * tiklanabilir olur (tiklama NexusScreen'de, dugme konumlari burada ekrana yansitilip GunState'e yazilir).
  */
 public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
     private static PortalGunRenderer instance;
@@ -39,25 +50,41 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         super(dispatcher, models);
     }
 
-    /** Dijital ekran atlasi (64x64): sol sutun Ingilizce, sag sutun Turkce kelimeler + gosterge kareleri. */
-    private static final ResourceLocation SCREEN_TEX =
-            new ResourceLocation(PortalGunMod.MODID, "textures/item/portal_screen.png");
-
     private static final ResourceLocation PALETTE =
             new ResourceLocation(PortalGunMod.MODID, "textures/item/portal_gun_palette.png");
 
     // Palet hucreleri (portal_gun_palette.png, 4x4 piksellik hucreler)
     private static final int BLACK = 0, DGRAY = 1, PURPLE = 2, LIGHT = 3, MID = 4, GRAY = 5, STEEL = 6,
-            SCREW = 7, PINK = 8, DEEP = 9, SCREEN = 10, MAGENTA = 11;
+            SCREW = 7, PINK = 8, DEEP = 9, SCREEN = 10, MAGENTA = 11, MINT = 14, AMBER = 15;
 
     private static final float CY = 9.4F; // namlu ekseni y
     private static final float CZ = 8.0F; // namlu ekseni z
+    private static final float PY = 11.84F; // ust panel yuzeyi
+
+    // Ust panel duzeni (x = ileri/ekranda yukari, z = sag/ekranda sag): {x0, x1, z0, z1}
+    private static final float[] BTN_OD = {2.2F, 2.95F, 6.45F, 9.55F};
+    private static final float[] BTN_CLOSE = {1.35F, 2.1F, 6.45F, 9.55F};
+
+    /** Panel metinleri icin: yerel (sag, yukari, normal) -> silah uzayi (+Z, +X, +Y). */
+    private static final Matrix4f TEXT_PLANE = new Matrix4f(
+            0, 0, 1, 0,
+            1, 0, 0, 0,
+            0, 1, 0, 0,
+            0, 0, 0, 1);
+
+    /** Silah uzayi -> gorunum uzayi (inceleme): ileri(+X) -> ekranda yukari, sag(+Z) -> ekranda sag, ust(+Y) -> kameraya. */
+    private static final Matrix4f INSPECT_ROT = new Matrix4f(
+            0, 1, 0, 0,
+            0, 0, 1, 0,
+            1, 0, 0, 0,
+            0, 0, 0, 1);
+    private static final float INSPECT_SCALE = 2.2F / 16.0F;
 
     private static float[] b(float x1, float y1, float z1, float x2, float y2, float z2, int cell) {
         return new float[] {x1, y1, z1, x2, y2, z2, cell};
     }
 
-    // ---- Katı parçalar (merkez, her zaman)
+    // ---- Kati parcalar (merkez, her zaman)
     private static final float[][] CENTER_SOLID = {
         b(2.0F, 8.0F, 6.4F, 6.8F, 11.0F, 9.6F, DGRAY),     // govde arka
         b(9.4F, 8.0F, 6.4F, 13.0F, 11.0F, 9.6F, DGRAY),    // govde on
@@ -65,12 +92,12 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         b(6.8F, 8.0F, 6.4F, 9.4F, 8.5F, 9.6F, DGRAY),      // cekirdek odasi alt
         b(0.8F, 7.2F, 6.1F, 2.0F, 11.6F, 9.9F, BLACK),     // arka blok
         b(0.4F, 8.0F, 6.6F, 0.8F, 10.8F, 9.4F, DGRAY),     // arka kapak
-        b(1.0F, 11.0F, 6.0F, 4.6F, 11.7F, 10.0F, BLACK),   // ekran yuvasi
-        b(1.0F, 11.7F, 6.0F, 4.6F, 11.9F, 6.3F, STEEL),    // ekran cercevesi
+        b(1.0F, 11.0F, 6.0F, 4.6F, 11.7F, 10.0F, BLACK),   // panel yuvasi
+        b(1.0F, 11.7F, 6.0F, 4.6F, 11.9F, 6.3F, STEEL),    // panel cercevesi
         b(1.0F, 11.7F, 9.7F, 4.6F, 11.9F, 10.0F, STEEL),
         b(1.0F, 11.7F, 6.3F, 1.2F, 11.9F, 9.7F, STEEL),
         b(4.4F, 11.7F, 6.3F, 4.6F, 11.9F, 9.7F, STEEL),
-        b(1.2F, 11.7F, 6.3F, 4.4F, 11.8F, 9.7F, SCREEN),   // ekran zemini
+        b(1.2F, 11.7F, 6.3F, 4.4F, 11.8F, 9.7F, SCREEN),   // panel zemini
         b(4.6F, 11.0F, 7.0F, 12.5F, 11.6F, 9.0F, GRAY),    // ust ray
         b(13.0F, 7.6F, 6.2F, 14.6F, 11.2F, 9.8F, BLACK),   // namlu yuvasi
         b(14.6F, 8.0F, 6.6F, 15.8F, 10.8F, 9.4F, DGRAY),   // namlu kilifi
@@ -104,7 +131,7 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         return l.toArray(new float[0][]);
     }
 
-    // ---- Iki yanda da bulunan katı parçalar (+Z tanimli, -Z otomatik aynalanir)
+    // ---- Iki yanda da bulunan kati parcalar (+Z tanimli, -Z otomatik aynalanir)
     private static final float[][] SIDE_SOLID = {
         b(6.2F, 7.8F, 9.6F, 6.8F, 11.2F, 10.2F, BLACK),    // cekirdek penceresi cercevesi
         b(9.4F, 7.8F, 9.6F, 10.0F, 11.2F, 10.2F, BLACK),
@@ -135,7 +162,7 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         return l.toArray(new float[0][]);
     }
 
-    // ---- Isik kanallari (parlayan, cell = enerji rengi; cell -1 => LIGHT)
+    // ---- Isik kanallari (parlayan, cell = enerji rengi; cell -1 => enerji rengi)
     private static final float[][] CENTER_GLOW = {
         b(5.0F, 11.62F, 7.8F, 12.5F, 11.7F, 8.2F, -1),     // ust ray isik kanali
         b(14.6F, 10.8F, 7.4F, 15.8F, 10.9F, 8.6F, -1),     // namlu kilifi cizgileri
@@ -166,6 +193,7 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         boolean detail = !third; // 3. sahista kucuk detaylar atlanir (performans)
 
         float fireK = GunState.fireK(now);
+        float rk = GunState.recoilK(now);
         double ang = GunState.ringAngle + GunState.ringSpeed * partial;
         float pulse = 0.5F + 0.5F * Mth.sin((float) (now * 0.2));
         float inten = Mth.clamp(0.60F + 0.10F * pulse + (od ? 0.18F : 0.0F) + fireK * 0.35F, 0.0F, 1.0F);
@@ -173,28 +201,27 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         float tb = od ? 0.95F : 1.0F;
         int energy = od ? PINK : PURPLE;
 
+        float sa = first ? Mth.lerp(partial, GunState.screenAnimPrev, GunState.screenAnim) : 0.0F;
+        float ease = sa * sa * (3.0F - 2.0F * sa);
+        boolean inspecting = first && ease > 0.5F;
+
         ps.pushPose();
         ps.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
 
-        // Geri tepme: namlu arkaya kayar ve yukari kalkar (atis animasyonu)
-        if (fireK > 0.0F) {
-            ps.translate(-fireK * (first ? 1.2F : 0.7F), 0.0F, 0.0F);
+        // R: silah kameraya yaklasir ve ust panel yuzunu oyuncuya doner (animasyonlu gecis)
+        if (first && ease > 0.001F) {
+            blendToInspect(ps, ease);
+        }
+
+        // Geri tepme: namlu hizlica geriye vurur, hafifce yukari kalkar, sonra yumusakca yerine doner
+        if (rk > 0.01F && !inspecting) {
+            ps.translate(-rk * (first ? 1.4F : 0.8F), 0.0F, 0.0F);
             ps.translate(3.5F, 4.0F, 8.0F);
-            ps.mulPose(Axis.ZP.rotationDegrees(fireK * (first ? 6.0F : 4.0F)));
+            ps.mulPose(Axis.ZP.rotationDegrees(rk * (first ? 7.5F : 5.0F)));
             ps.translate(-3.5F, -4.0F, -8.0F);
         }
 
-        // Dijital ekran acikken: silah kameraya yaklasir ve ust ekrani gosterecek sekilde egilir
-        float sa = Mth.lerp(partial, GunState.screenAnimPrev, GunState.screenAnim);
-        if (first && sa > 0.001F) {
-            float e = sa * sa * (3.0F - 2.0F * sa);
-            ps.translate(-6.0F * e, 3.0F * e, 0.0F);
-            ps.translate(8.0F, 6.0F, 8.0F);
-            ps.mulPose(Axis.ZP.rotationDegrees(-45.0F * e));
-            ps.translate(-8.0F, -6.0F, -8.0F);
-        }
-
-        // ---------------- 1) Katı geometri
+        // ---------------- 1) Kati geometri
         VertexConsumer solid = buffer.getBuffer(RenderType.entityCutoutNoCull(PALETTE));
         PoseStack.Pose pose = ps.last();
         for (float[] e : CENTER_SOLID) {
@@ -214,8 +241,8 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
             }
         }
 
-        // Iki elle tutus (yalnizca 1. sahis): kavrama eli kabzada, destek eli on tutamagin altinda
-        if (first) {
+        // Iki elle tutus (yalnizca 1. sahis, inceleme disinda)
+        if (first && ease < 0.5F) {
             drawHands(ps, buffer, mc, ctx, light, now);
         }
 
@@ -229,6 +256,13 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         for (float[] e : SIDE_GLOW) {
             box(glow, pose, e, energy, false, full, inten, inten * tg, inten * tb, 1F);
             box(glow, pose, e, energy, true, full, inten, inten * tg, inten * tb, 1F);
+        }
+
+        // Atis aninda namlu ucunda enerji parlamasi
+        if (fireK > 0.02F) {
+            float f = 0.5F + 1.4F * fireK;
+            box(glow, pose, b(17.2F - f, CY - f, CZ - f, 17.2F + f, CY + f, CZ + f, LIGHT), 0, false, full,
+                    1F, 1F, 1F, 0.75F * fireK);
         }
 
         // Enerji cekirdegi: icte parlak kup + dista saydam kup, ters yonlerde doner
@@ -249,59 +283,156 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
                 inten, inten * tg, inten * tb, 0.38F + 0.3F * fireK);
         ps.popPose();
 
-        // Hareketli halkalar (namlu ekseni etrafinda, farkli yonlerde/hizlarda)
-        ring(ps, glow, 13.8F, 2.55F, (float) (ang % 360.0), 10, 0.5F, 1.0F, 0.35F, energy, full, inten, tg, tb);
-        ring(ps, glow, 15.2F, 2.15F, (float) (-ang * 1.35 % 360.0 + 22.5), 8, 0.5F, 1.1F, 0.3F, energy, full, inten, tg, tb);
-        ring(ps, glow, 16.9F, 1.35F, (float) (ang * 2.0 % 360.0), 6, 0.4F, 0.9F, 0.25F, LIGHT, full, inten, tg, tb);
+        // Hareketli halkalar: atista hafifce genisler
+        float expand = 1.0F + 0.22F * rk;
+        ring(ps, glow, 13.8F, 2.55F * expand, (float) (ang % 360.0), 10, 0.5F, 1.0F, 0.35F, energy, full, inten, tg, tb);
+        ring(ps, glow, 15.2F, 2.15F * expand, (float) (-ang * 1.35 % 360.0 + 22.5), 8, 0.5F, 1.1F, 0.3F, energy, full, inten, tg, tb);
+        ring(ps, glow, 16.9F, 1.35F * expand, (float) (ang * 2.0 % 360.0), 6, 0.4F, 0.9F, 0.25F, LIGHT, full, inten, tg, tb);
 
-        // ---------------- 3) Dijital ekran (yalnizca 1. sahis)
-        if (first) {
-            drawScreen(ps, buffer, mc, stack, now, od);
+        // ---------------- 3) Ust panel
+        boolean charging = mc.player != null && mc.player.getCooldowns().isOnCooldown(stack.getItem());
+        boolean both = GunState.violetActive && GunState.pinkActive;
+        pose = ps.last();
+        if (first && ease > 0.5F) {
+            drawPanelButtons(glow, pose, od, full);
+            drawPanelLeds(glow, pose, od, full, 3.1F, 3.6F);
+            if (ease > 0.9F) {
+                captureRect(0, pose, BTN_OD, mc);
+                captureRect(1, pose, BTN_CLOSE, mc);
+            } else {
+                GunState.RECT_VALID[0] = false;
+                GunState.RECT_VALID[1] = false;
+            }
+            drawPanelText(ps, buffer, mc, od, charging, both);
+        } else {
+            if (first) {
+                GunState.RECT_VALID[0] = false;
+                GunState.RECT_VALID[1] = false;
+            }
+            // Bosta: yazi yok, sadece temiz durum cubugu ve 3 LED
+            int statusCell = charging ? AMBER : (both ? MINT : LIGHT);
+            box(glow, pose, b(3.5F, 11.82F, 6.6F, 4.2F, 11.88F, 9.4F, statusCell), 0, false, full, 1F, 1F, 1F, 0.95F);
+            drawPanelLeds(glow, pose, od, full, 2.3F, 3.1F);
         }
 
         ps.popPose();
     }
 
-    // ------------------------------------------------------------------ ekran
+    // ------------------------------------------------------------------ ust panel
 
-    /**
-     * Yuksek kontrastli dijital ekran: yazilar duz renkli 5x7 piksel fontuyla atlasa onceden cizilidir
-     * ve ekran yuzeyine buyuk, net kareler olarak bindirilir. Durum: READY / LIVE / WAIT (HAZIR / AKTIF / BEKLE),
-     * mod: STD / OVRD, alttaki iki kare mor ve pembe portalin acik olup olmadigini gosterir.
-     */
-    private void drawScreen(PoseStack ps, MultiBufferSource buffer, Minecraft mc, ItemStack stack,
-                            double now, boolean od) {
-        String lang = mc.options.languageCode;
-        boolean tr = lang != null && lang.toLowerCase().startsWith("tr");
-        boolean charging = mc.player != null && mc.player.getCooldowns().isOnCooldown(stack.getItem());
-        boolean both = GunState.violetActive && GunState.pinkActive;
-        int statusRow = charging ? 2 : (both ? 1 : 0);
-        int modeRow = od ? 4 : 3;
-        int col = tr ? 32 : 0;
-        boolean blink = ((int) (now / 6.0)) % 2 == 0;
-        float modeAlpha = (od && !blink) ? 0.55F : 1.0F;
-
-        VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucentEmissive(SCREEN_TEX));
-        PoseStack.Pose pose = ps.last();
-        float y = 11.84F;
-        screenQuad(vc, pose, 3.3F, 4.1F, 6.4F, 9.6F, col, statusRow * 8, 32, 8, y, 1.0F);
-        screenQuad(vc, pose, 2.25F, 3.05F, 6.4F, 9.6F, col, modeRow * 8, 32, 8, y, modeAlpha);
-        screenQuad(vc, pose, 1.35F, 2.0F, 6.9F, 7.55F, GunState.violetActive ? 0 : 8, 40, 8, 8, y, 1.0F);
-        screenQuad(vc, pose, 1.35F, 2.0F, 8.45F, 9.1F, GunState.pinkActive ? 16 : 24, 40, 8, 8, y, 1.0F);
+    /** Violet / Pembe portal LED'leri ve (bosta) Overdrive LED'i. x0..x1 = LED satiri. */
+    private void drawPanelLeds(VertexConsumer glow, PoseStack.Pose pose, boolean od, int full, float x0, float x1) {
+        float v = GunState.violetActive ? 1.0F : 0.18F;
+        float p = GunState.pinkActive ? 1.0F : 0.18F;
+        box(glow, pose, b(x0, 11.82F, 6.5F, x1, 11.9F, 7.1F, PURPLE), 0, false, full, v, v, v, 1F);
+        box(glow, pose, b(x0, 11.82F, 8.9F, x1, 11.9F, 9.5F, PINK), 0, false, full, p, p, p, 1F);
+        if (x1 - x0 > 0.7F) { // bosta: ortada Overdrive LED'i
+            float o = od ? 1.0F : 0.18F;
+            box(glow, pose, b(x0, 11.82F, 7.7F, x1, 11.9F, 8.3F, od ? PINK : DEEP), 0, false, full, o, o, o, 1F);
+        }
     }
 
-    /** Ust yuzeye yatik atlas dilimi: soldan saga = +Z, yukari = +X (namlu yonu). */
-    private static void screenQuad(VertexConsumer vc, PoseStack.Pose pose, float x0, float x1, float z0, float z1,
-                                   int px, int py, int pw, int ph, float y, float alpha) {
-        float u0 = px / 64.0F;
-        float u1 = (px + pw) / 64.0F;
-        float v0 = py / 64.0F;
-        float v1 = (py + ph) / 64.0F;
-        int full = LightTexture.FULL_BRIGHT;
-        vertex(vc, pose, x0, y, z0, 0, 1, 0, u0, v1, full, 1F, 1F, 1F, alpha);
-        vertex(vc, pose, x0, y, z1, 0, 1, 0, u1, v1, full, 1F, 1F, 1F, alpha);
-        vertex(vc, pose, x1, y, z1, 0, 1, 0, u1, v0, full, 1F, 1F, 1F, alpha);
-        vertex(vc, pose, x1, y, z0, 0, 1, 0, u0, v0, full, 1F, 1F, 1F, alpha);
+    private void drawPanelButtons(VertexConsumer glow, PoseStack.Pose pose, boolean od, int full) {
+        int hover = GunState.hover;
+        int odCell = od ? (hover == 0 ? MAGENTA : PINK) : (hover == 0 ? PURPLE : MID);
+        int closeCell = hover == 1 ? PINK : DEEP;
+        box(glow, pose, b(BTN_OD[0], 11.82F, BTN_OD[2], BTN_OD[1], 11.86F, BTN_OD[3], odCell), 0, false, full, 1F, 1F, 1F, 0.97F);
+        box(glow, pose, b(BTN_CLOSE[0], 11.82F, BTN_CLOSE[2], BTN_CLOSE[1], 11.86F, BTN_CLOSE[3], closeCell), 0, false, full, 1F, 1F, 1F, 0.97F);
+    }
+
+    private void drawPanelText(PoseStack ps, MultiBufferSource buffer, Minecraft mc, boolean od,
+                               boolean charging, boolean both) {
+        Font font = mc.font;
+        float ty = 11.9F;
+        String status = Component.translatable(charging ? "screen.portalgun.status.charging"
+                : (both ? "screen.portalgun.status.live" : "screen.portalgun.status.ready")).getString();
+        int statusColor = charging ? 0xFFFFC857 : (both ? 0xFF78FFBE : 0xFFE0C2FF);
+        text(ps, buffer, font, status, 4.0F, ty, CZ, 3.0F, 0.075F, statusColor);
+
+        text(ps, buffer, font, Component.translatable("screen.portalgun.violet_short").getString(),
+                3.35F, ty, 7.75F, 0.9F, 0.05F, GunState.violetActive ? 0xFFB07CFF : 0xFF7B6A99);
+        text(ps, buffer, font, Component.translatable("screen.portalgun.pink_short").getString(),
+                3.35F, ty, 8.55F, 0.9F, 0.05F, GunState.pinkActive ? 0xFFFF6FD8 : 0xFF7B6A99);
+
+        String odLabel = Component.translatable("screen.portalgun.overdrive",
+                Component.translatable(od ? "screen.portalgun.on" : "screen.portalgun.off")).getString();
+        text(ps, buffer, font, odLabel, (BTN_OD[0] + BTN_OD[1]) / 2.0F, ty, CZ, 2.9F, 0.07F, 0xFFFFFFFF);
+        String closeLabel = Component.translatable("screen.portalgun.close_portals").getString();
+        text(ps, buffer, font, closeLabel, (BTN_CLOSE[0] + BTN_CLOSE[1]) / 2.0F, ty, CZ, 2.9F, 0.07F, 0xFFFFE8F5);
+    }
+
+    /** Ust yuzeye yatik metin: soldan saga = +Z, yukari = +X (namlu yonu). */
+    private static void text(PoseStack ps, MultiBufferSource buffer, Font font, String s, float xCenter,
+                             float y, float zCenter, float maxWidth, float baseScale, int color) {
+        float w = font.width(s);
+        if (w <= 0.0F) {
+            return;
+        }
+        float scale = Math.min(baseScale, maxWidth / w);
+        ps.pushPose();
+        ps.translate(xCenter + 4.0F * scale, y, zCenter - w * scale / 2.0F);
+        ps.mulPoseMatrix(TEXT_PLANE);
+        ps.scale(scale, -scale, scale);
+        font.drawInBatch(s, 0.0F, 0.0F, color, false, ps.last().pose(), buffer,
+                Font.DisplayMode.POLYGON_OFFSET, 0, LightTexture.FULL_BRIGHT);
+        ps.popPose();
+    }
+
+    /** Dugmenin 4 kosesini ekrana yansitip GUI koordinatlarinda tiklama alani olarak kaydeder. */
+    private static void captureRect(int index, PoseStack.Pose pose, float[] btn, Minecraft mc) {
+        Matrix4f proj = RenderSystem.getProjectionMatrix();
+        Matrix4f mv = pose.pose();
+        float guiW = mc.getWindow().getGuiScaledWidth();
+        float guiH = mc.getWindow().getGuiScaledHeight();
+        float minX = Float.MAX_VALUE;
+        float minY = Float.MAX_VALUE;
+        float maxX = -Float.MAX_VALUE;
+        float maxY = -Float.MAX_VALUE;
+        float[][] corners = {{btn[0], btn[2]}, {btn[0], btn[3]}, {btn[1], btn[3]}, {btn[1], btn[2]}};
+        for (float[] c : corners) {
+            Vector4f v = new Vector4f(c[0], 11.86F, c[1], 1.0F);
+            mv.transform(v);
+            proj.transform(v);
+            if (v.w <= 1.0E-4F) {
+                GunState.RECT_VALID[index] = false;
+                return;
+            }
+            float gx = (v.x / v.w * 0.5F + 0.5F) * guiW;
+            float gy = (1.0F - (v.y / v.w * 0.5F + 0.5F)) * guiH;
+            minX = Math.min(minX, gx);
+            maxX = Math.max(maxX, gx);
+            minY = Math.min(minY, gy);
+            maxY = Math.max(maxY, gy);
+        }
+        GunState.RECTS[index][0] = minX;
+        GunState.RECTS[index][1] = minY;
+        GunState.RECTS[index][2] = maxX;
+        GunState.RECTS[index][3] = maxY;
+        GunState.RECT_VALID[index] = true;
+    }
+
+    /** Silahin mevcut elde duruslu donusumunu, ust paneli kameraya donuk "inceleme" donusumuyle harmanlar. */
+    private static void blendToInspect(PoseStack ps, float e) {
+        Matrix4f m0 = new Matrix4f(ps.last().pose());
+        Matrix4f m1 = new Matrix4f()
+                .translate(0.0F, -0.02F, -0.62F)
+                .mul(INSPECT_ROT)
+                .scale(INSPECT_SCALE)
+                .translate(-2.8F, -PY, -CZ);
+
+        Vector3f t0 = m0.getTranslation(new Vector3f());
+        Vector3f t1 = m1.getTranslation(new Vector3f());
+        Vector3f s0 = m0.getScale(new Vector3f());
+        Vector3f s1 = m1.getScale(new Vector3f());
+        Quaternionf q0 = m0.getNormalizedRotation(new Quaternionf());
+        Quaternionf q1 = m1.getNormalizedRotation(new Quaternionf());
+
+        Vector3f t = t0.lerp(t1, e, new Vector3f());
+        Vector3f sc = s0.lerp(s1, e, new Vector3f());
+        Quaternionf q = q0.slerp(q1, e, new Quaternionf());
+
+        ps.last().pose().set(new Matrix4f().translation(t).rotate(q).scale(sc));
+        ps.last().normal().set(new Matrix3f().rotation(q));
     }
 
     // ------------------------------------------------------------------ eller
@@ -311,7 +442,7 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         if (mc.player == null) {
             return;
         }
-        net.minecraft.resources.ResourceLocation skin = mc.player.getSkinTextureLocation();
+        ResourceLocation skin = mc.player.getSkinTextureLocation();
         boolean slim = "slim".equals(mc.player.getModelName());
         boolean gunLeft = ctx == ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
         float m = gunLeft ? -1.0F : 1.0F;
@@ -322,7 +453,7 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         arm(ps, vc, !gunLeft, slim, 8.4F, 4.2F - breath, 8.0F, -0.7F, -0.5F, -0.55F * m, light);
     }
 
-    /** Oyuncu kolunu (kaplama olmadan, ana katman) hand noktasindan dir yonunde 12 birim cizer. */
+    /** Oyuncu kolunu (kaplama olmadan, ana katman) el noktasindan dir yonunde 12 birim cizer. */
     private static void arm(PoseStack ps, VertexConsumer vc, boolean left, boolean slim, float hx, float hy, float hz,
                             float dx, float dy, float dz, int light) {
         float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);

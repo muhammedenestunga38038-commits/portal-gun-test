@@ -20,6 +20,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -122,13 +123,20 @@ public class PortalEntity extends Entity {
         Vec3 look = player.getViewVector(1.0F);
         double range = overdrive ? 128.0 : 64.0;
         Vec3 end = eye.add(look.scale(range));
-        Vec3 start = eye.add(look.scale(0.8)).subtract(0, 0.25, 0);
+        Vec3 right = look.cross(new Vec3(0.0, 1.0, 0.0));
+        if (right.lengthSqr() < 1.0E-4) {
+            right = new Vec3(1.0, 0.0, 0.0);
+        }
+        right = right.normalize();
+        Vec3 upv = right.cross(look).normalize();
+        // Namlu ucu: gozun ~1.25 blok onunde, hafif sagda ve asagida
+        Vec3 start = eye.add(look.scale(1.25)).add(right.scale(0.2)).subtract(upv.scale(0.42));
 
         BlockHitResult hit = level.clip(new ClipContext(eye, end,
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
 
         // Ateslemeler: namlu patlamasi (mor + pembe) ve sesler
-        muzzleBurst(level, start, overdrive);
+        muzzleBurst(level, start, look, right, upv, overdrive);
         play(level, player.getX(), player.getY(), player.getZ(), ModSounds.FIRE.get(), 0.8F, color == BLUE ? 1.1F : 0.9F);
         play(level, player.getX(), player.getY(), player.getZ(), ModSounds.FIRE_ZAP.get(), 0.6F, 1.0F);
         if (overdrive) {
@@ -217,12 +225,22 @@ public class PortalEntity extends Entity {
         level.playSound(null, x, y, z, event, SoundSource.PLAYERS, volume, pitch);
     }
 
-    private static void muzzleBurst(ServerLevel level, Vec3 p, boolean overdrive) {
-        int count = overdrive ? 14 : 6;
-        level.sendParticles(BLUE_DUST, p.x, p.y, p.z, count, 0.12, 0.12, 0.12, 0.05);
-        level.sendParticles(ORANGE_DUST, p.x, p.y, p.z, count, 0.12, 0.12, 0.12, 0.05);
+    /** Enerji patlamasi: parcaciklar namlu ucundan baslar ve bakilan yone dogru firlar. */
+    private static void muzzleBurst(ServerLevel level, Vec3 p, Vec3 look, Vec3 right, Vec3 up, boolean overdrive) {
+        RandomSource rnd = level.getRandom();
+        int count = overdrive ? 14 : 7;
+        for (int i = 0; i < count; i++) {
+            Vec3 dir = look.add(right.scale((rnd.nextDouble() - 0.5) * 0.45))
+                    .add(up.scale((rnd.nextDouble() - 0.5) * 0.45)).normalize();
+            // count = 0 -> (dx,dy,dz) hiz yonu olarak kullanilir
+            level.sendParticles(ParticleTypes.DRAGON_BREATH, p.x, p.y, p.z, 0,
+                    dir.x, dir.y, dir.z, 0.18 + rnd.nextDouble() * 0.22);
+            level.sendParticles(ParticleTypes.PORTAL, p.x, p.y, p.z, 0,
+                    dir.x, dir.y, dir.z, 1.4 + rnd.nextDouble() * 1.2);
+        }
         if (overdrive) {
-            level.sendParticles(ParticleTypes.REVERSE_PORTAL, p.x, p.y, p.z, 10, 0.15, 0.15, 0.15, 0.2);
+            level.sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 0,
+                    look.x, look.y, look.z, 0.35);
         }
     }
 

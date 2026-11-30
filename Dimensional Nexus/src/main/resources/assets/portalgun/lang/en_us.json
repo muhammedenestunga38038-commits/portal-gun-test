@@ -42,5 +42,8 @@
   "screen.portalgun.off": "OFF",
   "screen.portalgun.toggle_overdrive": "Toggle Overdrive",
   "screen.portalgun.close_portals": "Close Portals",
-  "screen.portalgun.close": "Close Display"
+  "screen.portalgun.close": "Close Display",
+  "screen.portalgun.hint": "Click the panel buttons (%s or Esc to close)",
+  "screen.portalgun.violet_short": "Violet",
+  "screen.portalgun.pink_short": "Pink"
 }

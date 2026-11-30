@@ -6,8 +6,17 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 
-/** Nexus Blaster icin iki elle tutus: tutma kolu kabzada, destek kolu on tutamakta. */
+/**
+ * Nexus Blaster icin iki elle tutus. Kollar gogus hizinda one uzanir: silah yuzu kapatmaz,
+ * kavrama eli kabzada, destek eli on tutamagin altinda durur.
+ * Acilar item modelindeki display donusumleriyle birlikte hesaplanmistir (silah namlusu hep ileri bakar).
+ */
 public class ClientArmPose {
+    private static final float GRIP_ALPHA = 0.873F;  // kol kaldirma (rad) ~50 derece
+    private static final float GRIP_PSI = 0.855F;    // kol ice donuk (rad)
+    private static final float SUP_ALPHA = 0.873F;
+    private static final float SUP_PSI = 0.524F;
+
     public static final HumanoidModel.ArmPose BLASTER =
             HumanoidModel.ArmPose.create("PORTALGUN_BLASTER", true, (model, entity, arm) -> pose(model, entity, arm));
 
@@ -20,26 +29,25 @@ public class ClientArmPose {
         Minecraft mc = Minecraft.getInstance();
         float partial = mc.getFrameTime();
         double now = entity.level().getGameTime() + partial;
-        float recoil = GunState.fireKFor(entity.getId(), now);
+        float recoil = GunState.recoilKFor(entity.getId(), now);
         if (entity == mc.player) {
-            recoil = Math.max(recoil, GunState.fireK(now));
+            recoil = Math.max(recoil, GunState.recoilK(now));
         }
-        recoil *= recoil;
+        float lift = recoil * 0.22F; // atista kollar hafifce kalkar, namlu yukselir
 
-        // Yururken / kosarken hafif yumusak salinim
+        // Yururken / kosarken yumusak salinim
         double speed = entity.getDeltaMovement().horizontalDistance();
         float rate = entity.isSprinting() ? 0.9F : 0.55F;
-        float bob = (float) (Math.sin((entity.tickCount + partial) * rate) * Math.min(speed * 2.0, 0.6) * 0.06);
+        float bob = (float) (Math.sin((entity.tickCount + partial) * rate) * Math.min(speed * 2.0, 0.6) * 0.05);
 
         float headX = model.head.xRot;
         float headY = model.head.yRot;
-        float level = -1.5707964F; // kollar yatay ileri
 
-        grip.yRot = -0.3F * side + headY;
-        grip.xRot = level + headX + bob - recoil * 0.3F;
+        grip.xRot = -GRIP_ALPHA + headX + bob - lift;
+        grip.yRot = -GRIP_PSI * side + headY;
         grip.zRot = 0.0F;
-        support.yRot = 0.72F * side + headY;
-        support.xRot = level + headX - bob - recoil * 0.3F;
+        support.xRot = -SUP_ALPHA + headX - bob - lift;
+        support.yRot = SUP_PSI * side + headY;
         support.zRot = 0.0F;
     }
 }
