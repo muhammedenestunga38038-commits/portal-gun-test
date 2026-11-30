@@ -28,6 +28,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.AABB;
@@ -224,8 +226,17 @@ public class PortalEntity extends Entity {
         }
     }
 
+    /**
+     * Portal yuzeyi: tam (1x1x1) katı bloklar. Tavan, zemin ve duvarlarda gecerlidir.
+     * Yarim blok (SlabBlock) kabul edilmez; merdiven, cit gibi kismi sekilli bloklar da tam blok olmadigi icin reddedilir.
+     */
+    public static boolean isSurface(Level level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return !(state.getBlock() instanceof SlabBlock) && state.isCollisionShapeFullBlock(level, pos);
+    }
+
     private static boolean canHold(ServerLevel level, BlockPos pos, Direction face) {
-        if (!level.getBlockState(pos).isFaceSturdy(level, pos, face)) {
+        if (!isSurface(level, pos)) {
             return false;
         }
         BlockPos front = pos.relative(face);
@@ -387,7 +398,7 @@ public class PortalEntity extends Entity {
         Vec3 u = vec(up);
         for (int s : new int[] {1, -1}) {
             BlockPos p = BlockPos.containing(base.add(u.scale(0.5 * s)));
-            if (!sl.getBlockState(p).isFaceSturdy(sl, p, normal)) {
+            if (!isSurface(sl, p)) {
                 return false;
             }
         }

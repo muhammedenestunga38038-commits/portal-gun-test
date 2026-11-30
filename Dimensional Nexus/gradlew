@@ -1,12 +1,12 @@
 #!/bin/sh
-# Gradle Wrapper onyukleyici: gradle-wrapper.jar yoksa resmi Gradle deposundan (v8.1.1) indirir,
+# Gradle Wrapper onyukleyici: gradle-wrapper.jar yoksa resmi Gradle deposundan (v8.10.2) indirir,
 # sonra standart GradleWrapperMain'i calistirir. Gereken: JDK 17 + internet.
 APP_HOME=$(cd "$(dirname "$0")" && pwd -P)
 JAR="$APP_HOME/gradle/wrapper/gradle-wrapper.jar"
 if [ ! -f "$JAR" ]; then
   echo "gradle-wrapper.jar indiriliyor..."
   mkdir -p "$APP_HOME/gradle/wrapper"
-  URL="https://raw.githubusercontent.com/gradle/gradle/v8.1.1/gradle/wrapper/gradle-wrapper.jar"
+  URL="https://raw.githubusercontent.com/gradle/gradle/v8.10.2/gradle/wrapper/gradle-wrapper.jar"
   if command -v curl >/dev/null 2>&1; then
     curl -fsSL "$URL" -o "$JAR" || { echo "Indirme basarisiz: $URL"; exit 1; }
   else

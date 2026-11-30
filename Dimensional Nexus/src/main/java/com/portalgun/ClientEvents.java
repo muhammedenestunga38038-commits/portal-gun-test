@@ -2,9 +2,11 @@ package com.portalgun;
 
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -40,7 +42,20 @@ public class ClientEvents {
         }
     }
 
-    /** Halka donus hizi, tuslar (Overdrive / Portallari Kapat) ve aktif portal taramasi. */
+    /** Silah sol elde, ana el bossa vanilla'nin bos kolunu cizmesin (iki elle tutusu biz ciziyoruz). */
+    @SubscribeEvent
+    public static void onRenderHand(RenderHandEvent event) {
+        if (event.getHand() != InteractionHand.MAIN_HAND) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && mc.player.getMainHandItem().isEmpty()
+                && mc.player.getOffhandItem().getItem() instanceof PortalGunItem) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Halka donus hizi, tuslar, ekran animasyonu ve aktif portal taramasi. */
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
@@ -59,6 +74,14 @@ public class ClientEvents {
         GunState.ringSpeed += (target - GunState.ringSpeed) * 0.25;
         GunState.ringAngle += GunState.ringSpeed;
 
+        // Dijital ekran acilirken silah yaklasir
+        GunState.screenAnimPrev = GunState.screenAnim;
+        float screenTarget = mc.screen instanceof NexusScreen ? 1.0F : 0.0F;
+        GunState.screenAnim += (screenTarget - GunState.screenAnim) * 0.35F;
+        if (Math.abs(screenTarget - GunState.screenAnim) < 0.01F) {
+            GunState.screenAnim = screenTarget;
+        }
+
         while (KeyBindings.OVERDRIVE.consumeClick()) {
             if (holding) {
                 ModNetwork.CHANNEL.sendToServer(new ToggleOverdrivePacket());
@@ -69,7 +92,15 @@ public class ClientEvents {
             GunState.violetActive = false;
             GunState.pinkActive = false;
         }
+        while (KeyBindings.OPEN_DISPLAY.consumeClick()) {
+            if (holding && mc.screen == null) {
+                mc.setScreen(new NexusScreen());
+            }
+        }
 
+        if (now % 200 == 0) {
+            GunState.prune(now);
+        }
         if (holding && now % 10 == 0) {
             UUID id = mc.player.getUUID();
             boolean violet = false;

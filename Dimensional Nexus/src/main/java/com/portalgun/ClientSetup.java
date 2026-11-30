@@ -17,5 +17,6 @@ public class ClientSetup {
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(KeyBindings.OVERDRIVE);
         event.register(KeyBindings.CLOSE_PORTALS);
+        event.register(KeyBindings.OPEN_DISPLAY);
     }
 }

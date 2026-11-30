@@ -6,6 +6,7 @@ KULLANIM
   Sol tik ............ pembe portal (Shift + sag tik de calisir)
   V tusu (elde) ...... Overdrive ac/kapat
   B tusu ............. Aktif portallarini kapat
+  R tusu (elde) ...... Buyuk dijital ekran arayuzu (Overdrive ac/kapat, Portallari kapat)
   (iki tus da Ayarlar > Kontroller > "Dimensional Nexus" altindan degistirilebilir)
   Yaratici envanter .. "Dimensional Nexus" sekmesi
   Tarif .............. lapis, ender incisi, turuncu boya, 3 demir, kizil tas (LEO / III / _R_)
@@ -21,7 +22,7 @@ DERLEME
     1) Bos bir GitHub deposu ac, bu klasorun icindekileri (".github" dahil) yukle.
     2) Actions sekmesi > "Build mod" bitince > Artifacts > portalgun-jar'i indir (icinde .jar var).
   Yol B - Kendi bilgisayarinda (JDK 17 + internet):
-    Linux/Mac:  sh gradlew build        Windows:  gradlew.bat build
+    Linux/Mac:  sh gradlew build   (Gradle 8.10.2)        Windows:  gradlew.bat build
     (gradlew, eksik olan gradle-wrapper.jar'i resmi Gradle deposundan kendisi indirir)
     Cikti: build/libs/dimensional-nexus-1.0.0.jar  ->  Forge 1.20.1 "mods" klasorune at.
 
@@ -32,3 +33,6 @@ KLASORLER
 
 BASARIM: Nexus Blaster uretilince "Nexus Online" basarimi verilir (Dimensional Nexus sekmesi).
 DIL: Ingilizce ve Turkce (en_us.json, tr_tr.json). Mod adi Turkce'de de "Dimensional Nexus" kalir.
+
+IKI ELLE TUTUS: 3. sahista iki kol silaha uzanir (geri tepme ve yuruyus salinimi dahil); 1. sahista iki el skininle cizilir.
+PORTAL YUZEYI: tavan, zemin ve duvarda tam (1x1x1) bloklar; SlabBlock (yarim blok) haric.

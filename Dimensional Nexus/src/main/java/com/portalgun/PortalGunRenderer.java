@@ -15,6 +15,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Quaternionf;
 
 /**
  * Portal Gun 2.0 modelini kodla cizer: gercek 3D kutular (gövde, ray, vida, panel, havalandirma),
@@ -183,6 +184,16 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
             ps.translate(-3.5F, -4.0F, -8.0F);
         }
 
+        // Dijital ekran acikken: silah kameraya yaklasir ve ust ekrani gosterecek sekilde egilir
+        float sa = Mth.lerp(partial, GunState.screenAnimPrev, GunState.screenAnim);
+        if (first && sa > 0.001F) {
+            float e = sa * sa * (3.0F - 2.0F * sa);
+            ps.translate(-6.0F * e, 3.0F * e, 0.0F);
+            ps.translate(8.0F, 6.0F, 8.0F);
+            ps.mulPose(Axis.ZP.rotationDegrees(-45.0F * e));
+            ps.translate(-8.0F, -6.0F, -8.0F);
+        }
+
         // ---------------- 1) Katı geometri
         VertexConsumer solid = buffer.getBuffer(RenderType.entityCutoutNoCull(PALETTE));
         PoseStack.Pose pose = ps.last();
@@ -201,6 +212,11 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
                 box(solid, pose, e, 0, false, light, 1F, 1F, 1F, 1F);
                 box(solid, pose, e, 0, true, light, 1F, 1F, 1F, 1F);
             }
+        }
+
+        // Iki elle tutus (yalnizca 1. sahis): kavrama eli kabzada, destek eli on tutamagin altinda
+        if (first) {
+            drawHands(ps, buffer, mc, ctx, light, now);
         }
 
         // ---------------- 2) Parlayan parcalar (tam parlaklik)
@@ -286,6 +302,69 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         vertex(vc, pose, x0, y, z1, 0, 1, 0, u1, v1, full, 1F, 1F, 1F, alpha);
         vertex(vc, pose, x1, y, z1, 0, 1, 0, u1, v0, full, 1F, 1F, 1F, alpha);
         vertex(vc, pose, x1, y, z0, 0, 1, 0, u0, v0, full, 1F, 1F, 1F, alpha);
+    }
+
+    // ------------------------------------------------------------------ eller
+
+    private void drawHands(PoseStack ps, MultiBufferSource buffer, Minecraft mc, ItemDisplayContext ctx,
+                           int light, double now) {
+        if (mc.player == null) {
+            return;
+        }
+        net.minecraft.resources.ResourceLocation skin = mc.player.getSkinTextureLocation();
+        boolean slim = "slim".equals(mc.player.getModelName());
+        boolean gunLeft = ctx == ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
+        float m = gunLeft ? -1.0F : 1.0F;
+        float breath = (float) Math.sin(now * 0.12) * 0.12F;
+        VertexConsumer vc = buffer.getBuffer(RenderType.entityCutoutNoCull(skin));
+        // kavrama eli kabzayi sarar, destek eli on tutamagin altindan tutar
+        arm(ps, vc, gunLeft, slim, 3.9F, 4.9F + breath, 8.0F, -0.8F, -0.55F, 0.35F * m, light);
+        arm(ps, vc, !gunLeft, slim, 8.4F, 4.2F - breath, 8.0F, -0.7F, -0.5F, -0.55F * m, light);
+    }
+
+    /** Oyuncu kolunu (kaplama olmadan, ana katman) hand noktasindan dir yonunde 12 birim cizer. */
+    private static void arm(PoseStack ps, VertexConsumer vc, boolean left, boolean slim, float hx, float hy, float hz,
+                            float dx, float dy, float dz, int light) {
+        float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        dx /= len;
+        dy /= len;
+        dz /= len;
+        int w = slim ? 3 : 4;
+        int u0 = left ? 32 : 40;
+        int v0 = left ? 48 : 16;
+        float x1 = -w / 2.0F;
+        float x2 = w / 2.0F;
+        float y1 = 0.0F;   // el ucu
+        float y2 = 12.0F;  // omuz
+        float z1 = -2.0F;
+        float z2 = 2.0F;
+
+        ps.pushPose();
+        ps.translate(hx, hy, hz);
+        ps.mulPose(new Quaternionf().rotationTo(0.0F, 1.0F, 0.0F, dx, dy, dz));
+        PoseStack.Pose pose = ps.last();
+        skinQuad(vc, pose, x2, y2, z1, x1, y2, z1, x1, y1, z1, x2, y1, z1, 0, 0, -1, u0 + 4, v0 + 4, w, 12, light);
+        skinQuad(vc, pose, x1, y2, z2, x2, y2, z2, x2, y1, z2, x1, y1, z2, 0, 0, 1, u0 + 8 + w, v0 + 4, w, 12, light);
+        skinQuad(vc, pose, x1, y2, z1, x1, y2, z2, x1, y1, z2, x1, y1, z1, -1, 0, 0, u0, v0 + 4, 4, 12, light);
+        skinQuad(vc, pose, x2, y2, z2, x2, y2, z1, x2, y1, z1, x2, y1, z2, 1, 0, 0, u0 + 4 + w, v0 + 4, 4, 12, light);
+        skinQuad(vc, pose, x1, y2, z1, x2, y2, z1, x2, y2, z2, x1, y2, z2, 0, 1, 0, u0 + 4, v0, w, 4, light);
+        skinQuad(vc, pose, x1, y1, z2, x2, y1, z2, x2, y1, z1, x1, y1, z1, 0, -1, 0, u0 + 4 + w, v0, w, 4, light);
+        ps.popPose();
+    }
+
+    /** Dokudan (64x64 skin) bir dilimi dortgene kaplar: sol-ust, sag-ust, sag-alt, sol-alt. */
+    private static void skinQuad(VertexConsumer vc, PoseStack.Pose pose,
+                                 float ax, float ay, float az, float bx, float by, float bz,
+                                 float cx, float cy, float cz, float dx, float dy, float dz,
+                                 float nx, float ny, float nz, int tx, int ty, int tw, int th, int light) {
+        float u0 = tx / 64.0F;
+        float u1 = (tx + tw) / 64.0F;
+        float v0 = ty / 64.0F;
+        float v1 = (ty + th) / 64.0F;
+        vertex(vc, pose, ax, ay, az, nx, ny, nz, u0, v0, light, 1F, 1F, 1F, 1F);
+        vertex(vc, pose, bx, by, bz, nx, ny, nz, u1, v0, light, 1F, 1F, 1F, 1F);
+        vertex(vc, pose, cx, cy, cz, nx, ny, nz, u1, v1, light, 1F, 1F, 1F, 1F);
+        vertex(vc, pose, dx, dy, dz, nx, ny, nz, u0, v1, light, 1F, 1F, 1F, 1F);
     }
 
     // ------------------------------------------------------------------ geometri yardimcilari

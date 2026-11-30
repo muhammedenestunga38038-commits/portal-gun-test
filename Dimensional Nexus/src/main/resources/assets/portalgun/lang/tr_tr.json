@@ -26,5 +26,21 @@
   "advancements.portalgun.root.title": "Dimensional Nexus",
   "advancements.portalgun.root.description": "Başka bir boyuta adım at...",
   "advancements.portalgun.craft.title": "Nexus Devrede",
-  "advancements.portalgun.craft.description": "Bir Nexus Blaster üret"
+  "advancements.portalgun.craft.description": "Bir Nexus Blaster üret",
+  "key.portalgun.open_display": "Dijital Ekranı Aç",
+  "screen.portalgun.title": "Nexus Blaster Ekranı",
+  "screen.portalgun.status": "Durum: %s",
+  "screen.portalgun.status.ready": "HAZIR",
+  "screen.portalgun.status.charging": "ŞARJ OLUYOR",
+  "screen.portalgun.status.live": "PORTALLAR AKTİF",
+  "screen.portalgun.violet": "Mor portal: %s",
+  "screen.portalgun.pink": "Pembe portal: %s",
+  "screen.portalgun.overdrive": "Overdrive: %s",
+  "screen.portalgun.online": "AKTİF",
+  "screen.portalgun.offline": "KAPALI",
+  "screen.portalgun.on": "AÇIK",
+  "screen.portalgun.off": "KAPALI",
+  "screen.portalgun.toggle_overdrive": "Overdrive'ı Aç/Kapat",
+  "screen.portalgun.close_portals": "Portalları Kapat",
+  "screen.portalgun.close": "Ekranı Kapat"
 }

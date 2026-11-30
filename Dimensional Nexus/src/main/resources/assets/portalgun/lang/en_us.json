@@ -26,5 +26,21 @@
   "advancements.portalgun.root.title": "Dimensional Nexus",
   "advancements.portalgun.root.description": "Step into another dimension...",
   "advancements.portalgun.craft.title": "Nexus Online",
-  "advancements.portalgun.craft.description": "Craft a Nexus Blaster"
+  "advancements.portalgun.craft.description": "Craft a Nexus Blaster",
+  "key.portalgun.open_display": "Open Digital Display",
+  "screen.portalgun.title": "Nexus Blaster Display",
+  "screen.portalgun.status": "Status: %s",
+  "screen.portalgun.status.ready": "READY",
+  "screen.portalgun.status.charging": "CHARGING",
+  "screen.portalgun.status.live": "PORTALS ACTIVE",
+  "screen.portalgun.violet": "Violet portal: %s",
+  "screen.portalgun.pink": "Pink portal: %s",
+  "screen.portalgun.overdrive": "Overdrive: %s",
+  "screen.portalgun.online": "ONLINE",
+  "screen.portalgun.offline": "OFFLINE",
+  "screen.portalgun.on": "ON",
+  "screen.portalgun.off": "OFF",
+  "screen.portalgun.toggle_overdrive": "Toggle Overdrive",
+  "screen.portalgun.close_portals": "Close Portals",
+  "screen.portalgun.close": "Close Display"
 }

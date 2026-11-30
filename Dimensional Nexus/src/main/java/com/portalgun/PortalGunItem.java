@@ -3,6 +3,7 @@ package com.portalgun;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -10,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -17,6 +19,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.client.extensions.common.IClientItemExtensions;
+import net.minecraftforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 public class PortalGunItem extends Item {
@@ -66,6 +69,9 @@ public class PortalGunItem extends Item {
             player.displayClientMessage(Component.translatable("message.portalgun.invalid"), true);
         }
         player.getCooldowns().addCooldown(gun, overdrive ? 2 : 6);
+        // Yakindaki oyuncular da geri tepme animasyonunu gorsun
+        ModNetwork.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player),
+                new FireEffectPacket(player.getId()));
     }
 
     @Override
@@ -102,6 +108,11 @@ public class PortalGunItem extends Item {
             @Override
             public BlockEntityWithoutLevelRenderer getCustomRenderer() {
                 return PortalGunRenderer.getInstance();
+            }
+
+            @Override
+            public HumanoidModel.ArmPose getArmPose(LivingEntity entity, InteractionHand hand, ItemStack stack) {
+                return ClientArmPose.BLASTER; // iki elle tutus (3. sahis)
             }
         });
     }
