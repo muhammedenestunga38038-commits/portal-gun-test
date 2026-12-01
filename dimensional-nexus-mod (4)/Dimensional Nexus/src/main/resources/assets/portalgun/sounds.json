@@ -1,0 +1,10 @@
+{
+  "fire":           { "subtitle": "subtitles.portalgun.fire",          "sounds": [ { "name": "portalgun:fire", "volume": 0.9 } ] },
+  "fire_zap":       { "subtitle": "subtitles.portalgun.fire",          "sounds": [ { "name": "portalgun:fire_zap", "volume": 0.7 } ] },
+  "fire_overdrive": { "subtitle": "subtitles.portalgun.fire_overdrive","sounds": [ { "name": "portalgun:fire_overdrive", "volume": 1.0 } ] },
+  "portal_open":    { "subtitle": "subtitles.portalgun.portal_open",   "sounds": [ { "name": "portalgun:portal_open", "volume": 0.9 } ] },
+  "teleport":       { "subtitle": "subtitles.portalgun.teleport",      "sounds": [ { "name": "portalgun:teleport", "volume": 0.9 } ] },
+  "overdrive_on":   { "subtitle": "subtitles.portalgun.overdrive_on",  "sounds": [ { "name": "portalgun:overdrive_on", "volume": 0.9 } ] },
+  "overdrive_off":  { "subtitle": "subtitles.portalgun.overdrive_off", "sounds": [ { "name": "portalgun:overdrive_off", "volume": 0.9 } ] },
+  "fail":           { "subtitle": "subtitles.portalgun.fail",          "sounds": [ { "name": "portalgun:fail", "volume": 0.7 } ] }
+}

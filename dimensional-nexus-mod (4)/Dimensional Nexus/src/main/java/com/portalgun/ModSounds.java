@@ -1,0 +1,26 @@
+package com.portalgun;
+
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+public class ModSounds {
+    public static final DeferredRegister<SoundEvent> SOUNDS =
+            DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, PortalGunMod.MODID);
+
+    public static final RegistryObject<SoundEvent> FIRE = reg("fire");
+    public static final RegistryObject<SoundEvent> FIRE_ZAP = reg("fire_zap");
+    public static final RegistryObject<SoundEvent> FIRE_OVERDRIVE = reg("fire_overdrive");
+    public static final RegistryObject<SoundEvent> PORTAL_OPEN = reg("portal_open");
+    public static final RegistryObject<SoundEvent> TELEPORT = reg("teleport");
+    public static final RegistryObject<SoundEvent> OVERDRIVE_ON = reg("overdrive_on");
+    public static final RegistryObject<SoundEvent> OVERDRIVE_OFF = reg("overdrive_off");
+    public static final RegistryObject<SoundEvent> FAIL = reg("fail");
+
+    private static RegistryObject<SoundEvent> reg(String name) {
+        return SOUNDS.register(name,
+                () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(PortalGunMod.MODID, name)));
+    }
+}
