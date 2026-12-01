@@ -41,3 +41,6 @@ PORTAL YUZEYI: tavan, zemin ve duvarda tam (1x1x1) bloklar; SlabBlock (yarim blo
 ATIS: kisa geri tepme + namlu kalkisi, parcaciklar namlu ucundan ileri firlar.
 NOT: Panel dugmeleri calismazsa V (Overdrive) ve B (Portallari kapat) tuslari her zaman calisir.
 Klasor adi "Dimensional Nexus"tur; Gradle yolda bosluk sevmezse klasoru gecici olarak "Dimensional-Nexus" yap.
+
+R EKRANI: Panel tiklama alanlari hesaplanamazsa ekranin altinda iki yedek dugme (Overdrive / Portallari Kapat) gorunur.
+Sorun giderme: R ekranindayken Shift basili tut, sol ustte "anim=... rects=..." teshis satiri cikar.

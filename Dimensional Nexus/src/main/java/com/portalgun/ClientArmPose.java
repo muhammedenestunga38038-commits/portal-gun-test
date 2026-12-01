@@ -17,6 +17,16 @@ public class ClientArmPose {
     private static final float SUP_ALPHA = 0.873F;
     private static final float SUP_PSI = 0.524F;
 
+    /**
+     * HATA DUZELTMESI (ArrayIndexOutOfBoundsException: Index 10 out of bounds for length 10):
+     * ArmPose, Forge tarafindan sonradan genisletilen bir enum. Vanilla'nin "switch" tablolari ilk oyuncu
+     * cizildiginde 10 elemanla olusuyor; bizim poz bundan SONRA (ilk kez elde tutulunca) olusursa 11. eleman
+     * tabloya sigmaz ve oyun coker. Bu yuzden init() mod acilisinda cagrilir (PortalGunMod).
+     */
+    public static void init() {
+        // Sinifi yukleyip BLASTER pozunu erkenden olusturmak yeterli
+    }
+
     public static final HumanoidModel.ArmPose BLASTER =
             HumanoidModel.ArmPose.create("PORTALGUN_BLASTER", true, (model, entity, arm) -> pose(model, entity, arm));
 

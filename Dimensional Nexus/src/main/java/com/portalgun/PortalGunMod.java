@@ -8,7 +8,9 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -57,6 +59,8 @@ public class PortalGunMod {
 
     public PortalGunMod() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        // Kol pozu enum'u, oyuncu modeli ilk kez cizilmeden ONCE olusturulmali (cokme duzeltmesi)
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> ClientArmPose::init);
         ITEMS.register(bus);
         ENTITIES.register(bus);
         ModSounds.SOUNDS.register(bus);
