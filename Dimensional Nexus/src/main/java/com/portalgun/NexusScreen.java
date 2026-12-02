@@ -9,15 +9,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 
 /**
- * Ayri bir pencere degil: sadece fareyi serbest birakir ve silahin ust paneline bakan oyuncunun
- * tiklamalarini yakalar. Dugmeler silahin uzerinde (3D) cizilir, tiklama alanlari PortalGunRenderer'dan gelir.
- * Ekran acikken fare/klavye dunyaya gitmez (ates, blok kirma, etkilesim olmaz).
+- Ayri bir pencere degil: sadece fareyi serbest birakir ve silahin ust paneline bakan oyuncunun
+- tiklamalarini yakalar. Dugmeler silahin uzerinde (3D) cizilir, tiklama alanlari PortalGunRenderer'dan gelir.
+- Ekran acikken fare/klavye dunyaya gitmez (ates, blok kirma, etkilesim olmaz).
  *
- * Kapatma: Esc, panel tusu (tus birakildiktan sonraki basista), envanter tusu veya paneldeki "Ekrani Kapat".
- * Tus basili tutulursa klavye tekrari paneli aninda kapatmaz / ac-kapa dongusu olusturmaz.
+- Kapatma: Esc, panel tusu (tus birakildiktan sonraki basista), envanter tusu veya paneldeki "Ekrani Kapat".
+- Tus basili tutulursa klavye tekrari paneli aninda kapatmaz / ac-kapa dongusu olusturmaz.
  *
- * Guvenlik agi: panelin tiklama alanlari hesaplanamazsa uc yedek dugme gosterilir.
- * Shift basili tutulursa sol ustte teshis satiri gorunur.
+- Guvenlik agi: panelin tiklama alanlari hesaplanamazsa uc yedek dugme gosterilir.
+- Shift basili tutulursa sol ustte teshis satiri gorunur.
  */
 public class NexusScreen extends Screen {
     private Button overdriveButton;
@@ -124,7 +124,7 @@ public class NexusScreen extends Screen {
         GunState.hover = hover;
         if (hover != lastHover && hover >= 0) { // ustune gelince hafif tik sesi
             Minecraft.getInstance().getSoundManager()
-                    .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.7F, 0.25F));
+                    .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), 1.7F, 0.25F));
         }
         lastHover = hover;
         overdriveButton.visible = !panelOk;
@@ -151,7 +151,7 @@ public class NexusScreen extends Screen {
                 Minecraft mc = Minecraft.getInstance();
                 GunState.pressIndex = i;
                 GunState.pressTime = mc.level != null ? mc.level.getGameTime() : 0L;
-                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F));
                 if (i == 0) {
                     toggleOverdrive();
                 } else if (i == 1) {
