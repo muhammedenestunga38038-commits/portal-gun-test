@@ -23,6 +23,9 @@ public final class GunState {
     public static final float[][] RECTS = new float[2][4];
     public static final boolean[] RECT_VALID = new boolean[2];
     public static int hover = -1;
+    /** Son tiklanan dugme ve oyun tiki (basilma animasyonu icin). */
+    public static int pressIndex = -1;
+    public static long pressTime = -1000L;
 
     /** Diger oyuncularin atis zamanlari (varlik no -> oyun tiki); 3. sahis geri tepmesi icin. */
     private static final Map<Integer, Long> FIRED = new HashMap<>();

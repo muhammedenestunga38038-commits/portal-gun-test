@@ -11,16 +11,18 @@ import net.minecraft.sounds.SoundEvents;
 /**
  * Ayri bir pencere degil: sadece fareyi serbest birakir ve silahin ust paneline bakan oyuncunun
  * tiklamalarini yakalar. Dugmeler silahin uzerinde (3D) cizilir, tiklama alanlari PortalGunRenderer'dan gelir.
- * R veya Esc ile kapanir.
  *
- * Guvenlik agi: panelin tiklama alanlari hesaplanamazsa (ekrana yansitma basarisiz), ayni iki islem icin
- * ekranin altinda iki kucuk yedek dugme gosterilir; panel calisiyorsa bunlar gizlidir.
+ * Kapatma: Esc, panel tusu (ilk basista degil, tus birakildiktan sonraki basista) veya envanter tusu.
+ * Tus basili tutulursa klavye tekrari paneli aninda kapatmaz / ac-kapa dongusu olusturmaz.
+ *
+ * Guvenlik agi: panelin tiklama alanlari hesaplanamazsa iki yedek dugme gosterilir.
  * Shift basili tutulursa sol ustte teshis satiri gorunur.
  */
 public class NexusScreen extends Screen {
     private Button overdriveButton;
     private Button closeButton;
-    private int age;
+    private boolean closeArmed;
+    private int lastHover = -1;
 
     public NexusScreen() {
         super(Component.translatable("screen.portalgun.title"));
@@ -28,6 +30,10 @@ public class NexusScreen extends Screen {
 
     @Override
     protected void init() {
+        Minecraft mc = Minecraft.getInstance();
+        // Panel tusu hala basiliysa (acan basis), birakilana kadar kapatma tusu sayilmaz
+        closeArmed = !ClientEvents.physicallyDown(mc, KeyBindings.OPEN_DISPLAY);
+
         int w = 124;
         int h = 20;
         int y = this.height - 92;
@@ -54,17 +60,26 @@ public class NexusScreen extends Screen {
 
     @Override
     public void tick() {
-        age++;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || PortalGunItem.heldGun(mc.player).isEmpty()) {
             onClose();
+            return;
+        }
+        if (!closeArmed && !ClientEvents.physicallyDown(mc, KeyBindings.OPEN_DISPLAY)) {
+            closeArmed = true;
         }
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        // R'ye basili tutmanin klavye tekrari ekrani aninda kapatmasin
-        if (age >= 6 && KeyBindings.OPEN_DISPLAY.matches(keyCode, scanCode)) {
+        Minecraft mc = Minecraft.getInstance();
+        if (KeyBindings.OPEN_DISPLAY.matches(keyCode, scanCode)) {
+            if (closeArmed) {
+                onClose();
+            }
+            return true; // acan basisin tekrarlari yutulur, hotbar'a / baska seye gitmez
+        }
+        if (mc.options.keyInventory.matches(keyCode, scanCode)) {
             onClose();
             return true;
         }
@@ -93,7 +108,13 @@ public class NexusScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         boolean panelOk = GunState.RECT_VALID[0] && GunState.RECT_VALID[1];
-        GunState.hover = hit(mouseX, mouseY);
+        int hover = hit(mouseX, mouseY);
+        GunState.hover = hover;
+        if (hover != lastHover && hover >= 0) { // ustune gelince hafif tik sesi
+            Minecraft.getInstance().getSoundManager()
+                    .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.7F, 0.25F));
+        }
+        lastHover = hover;
         overdriveButton.visible = !panelOk;
         closeButton.visible = !panelOk;
 
@@ -112,13 +133,16 @@ public class NexusScreen extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
             int i = hit(mouseX, mouseY);
-            if (i == 0) {
-                toggleOverdrive();
-            } else if (i == 1) {
-                closePortals();
-            }
             if (i >= 0) {
-                Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                if (i == 0) {
+                    toggleOverdrive();
+                } else {
+                    closePortals();
+                }
+                Minecraft mc = Minecraft.getInstance();
+                GunState.pressIndex = i;
+                GunState.pressTime = mc.level != null ? mc.level.getGameTime() : 0L;
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
                 return true;
             }
         }

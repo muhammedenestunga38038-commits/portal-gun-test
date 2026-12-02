@@ -1,6 +1,8 @@
 package com.portalgun;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.UUID;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
@@ -11,9 +13,30 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.glfw.GLFW;
 
 @Mod.EventBusSubscriber(modid = PortalGunMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public class ClientEvents {
+    /** Panel animasyonunun tik basina adimi (~7 tikte tamamlanir). */
+    private static final float ANIM_STEP = 0.14F;
+
+    /** Tus basili tutuldugunda klavye tekrari paneli ac-kapa dongusune sokmasin: tus birakilana kadar silahli. */
+    private static boolean openArmed = true;
+    /** Tikin basinda silah elde miydi? (ayni tusla hotbar'dan silahi secmek paneli acmasin) */
+    private static boolean heldAtTickStart = false;
+
+    /** Tus fiziksel olarak su an basili mi? (oyun ici durumdan bagimsiz) */
+    public static boolean physicallyDown(Minecraft mc, KeyMapping km) {
+        InputConstants.Key key = km.getKey();
+        long window = mc.getWindow().getWindow();
+        if (key.getType() == InputConstants.Type.KEYSYM) {
+            return InputConstants.isKeyDown(window, key.getValue());
+        }
+        if (key.getType() == InputConstants.Type.MOUSE) {
+            return GLFW.glfwGetMouseButton(window, key.getValue()) == GLFW.GLFW_PRESS;
+        }
+        return false;
+    }
 
     /** Ikinci (pembe) portali atar: animasyonu baslatir ve sunucuya paket yollar. */
     private static void fireSecondary(Player player) {
@@ -55,13 +78,14 @@ public class ClientEvents {
         }
     }
 
-    /** Halka donus hizi, tuslar, ekran animasyonu ve aktif portal taramasi. */
+    /** Halka donus hizi, tuslar, panel animasyonu ve aktif portal taramasi. */
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) {
+        Minecraft mc = Minecraft.getInstance();
+        if (event.phase == TickEvent.Phase.START) {
+            heldAtTickStart = mc.player != null && !PortalGunItem.heldGun(mc.player).isEmpty();
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
             return;
         }
@@ -74,12 +98,13 @@ public class ClientEvents {
         GunState.ringSpeed += (target - GunState.ringSpeed) * 0.25;
         GunState.ringAngle += GunState.ringSpeed;
 
-        // Dijital ekran acilirken silah yaklasir
+        // Panel animasyonu: sabit hizli dogrusal adim (render tarafinda yumusatilir), ac-kapa titremesi yok
         GunState.screenAnimPrev = GunState.screenAnim;
         float screenTarget = mc.screen instanceof NexusScreen ? 1.0F : 0.0F;
-        GunState.screenAnim += (screenTarget - GunState.screenAnim) * 0.35F;
-        if (Math.abs(screenTarget - GunState.screenAnim) < 0.01F) {
-            GunState.screenAnim = screenTarget;
+        if (GunState.screenAnim < screenTarget) {
+            GunState.screenAnim = Math.min(screenTarget, GunState.screenAnim + ANIM_STEP);
+        } else if (GunState.screenAnim > screenTarget) {
+            GunState.screenAnim = Math.max(screenTarget, GunState.screenAnim - ANIM_STEP);
         }
 
         while (KeyBindings.OVERDRIVE.consumeClick()) {
@@ -92,9 +117,15 @@ public class ClientEvents {
             GunState.violetActive = false;
             GunState.pinkActive = false;
         }
+
+        // Paneli ac: tus once birakilmis olmali ve silah tik basinda zaten elde olmali
+        if (!physicallyDown(mc, KeyBindings.OPEN_DISPLAY)) {
+            openArmed = true;
+        }
         while (KeyBindings.OPEN_DISPLAY.consumeClick()) {
-            if (holding && mc.screen == null) {
+            if (openArmed && holding && heldAtTickStart && mc.screen == null) {
                 mc.setScreen(new NexusScreen());
+                openArmed = false;
             }
         }
 

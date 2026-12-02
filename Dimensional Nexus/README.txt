@@ -44,3 +44,6 @@ Klasor adi "Dimensional Nexus"tur; Gradle yolda bosluk sevmezse klasoru gecici o
 
 R EKRANI: Panel tiklama alanlari hesaplanamazsa ekranin altinda iki yedek dugme (Overdrive / Portallari Kapat) gorunur.
 Sorun giderme: R ekranindayken Shift basili tut, sol ustte "anim=... rects=..." teshis satiri cikar.
+
+PANEL TUSU: Tusu basili tutmak paneli ac-kapa dongusune sokmaz; hotbar rakamiyla (1-9) ayni tusu kullansan bile silahi o tusla secmek paneli acmaz.
+Kapatma: Esc, panel tusu veya envanter tusu.

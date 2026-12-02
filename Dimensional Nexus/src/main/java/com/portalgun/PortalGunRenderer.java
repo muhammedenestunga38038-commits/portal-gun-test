@@ -215,9 +215,9 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
 
         // Geri tepme: namlu hizlica geriye vurur, hafifce yukari kalkar, sonra yumusakca yerine doner
         if (rk > 0.01F && !inspecting) {
-            ps.translate(-rk * (first ? 1.4F : 0.8F), 0.0F, 0.0F);
+            ps.translate(-rk * (first ? 1.1F : 0.7F), 0.0F, 0.0F);
             ps.translate(3.5F, 4.0F, 8.0F);
-            ps.mulPose(Axis.ZP.rotationDegrees(rk * (first ? 7.5F : 5.0F)));
+            ps.mulPose(Axis.ZP.rotationDegrees(rk * (first ? 6.0F : 4.5F)));
             ps.translate(-3.5F, -4.0F, -8.0F);
         }
 
@@ -294,7 +294,7 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         boolean both = GunState.violetActive && GunState.pinkActive;
         pose = ps.last();
         if (first && ease > 0.5F) {
-            drawPanelButtons(glow, pose, od, full);
+            drawPanelButtons(glow, pose, od, full, now);
             drawPanelLeds(glow, pose, od, full, 3.1F, 3.6F);
             if (ease > 0.9F) {
                 captureRect(0, pose, BTN_OD, mc);
@@ -332,12 +332,33 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         }
     }
 
-    private void drawPanelButtons(VertexConsumer glow, PoseStack.Pose pose, boolean od, int full) {
+    private void drawPanelButtons(VertexConsumer glow, PoseStack.Pose pose, boolean od, int full, double now) {
         int hover = GunState.hover;
-        int odCell = od ? (hover == 0 ? MAGENTA : PINK) : (hover == 0 ? PURPLE : MID);
-        int closeCell = hover == 1 ? PINK : DEEP;
-        box(glow, pose, b(BTN_OD[0], 11.82F, BTN_OD[2], BTN_OD[1], 11.86F, BTN_OD[3], odCell), 0, false, full, 1F, 1F, 1F, 0.97F);
-        box(glow, pose, b(BTN_CLOSE[0], 11.82F, BTN_CLOSE[2], BTN_CLOSE[1], 11.86F, BTN_CLOSE[3], closeCell), 0, false, full, 1F, 1F, 1F, 0.97F);
+        double pressAge = now - GunState.pressTime;
+        boolean pressOd = GunState.pressIndex == 0 && pressAge >= 0.0 && pressAge < 6.0;
+        boolean pressClose = GunState.pressIndex == 1 && pressAge >= 0.0 && pressAge < 6.0;
+        int odCell = pressOd ? LIGHT : (od ? (hover == 0 ? MAGENTA : PINK) : (hover == 0 ? PURPLE : MID));
+        int closeCell = pressClose ? LIGHT : (hover == 1 ? PINK : DEEP);
+        button(glow, pose, BTN_OD, odCell, hover == 0, pressOd, full);
+        button(glow, pose, BTN_CLOSE, closeCell, hover == 1, pressClose, full);
+    }
+
+    /** Dugme: zemin + (ustune gelince) parlak cerceve; basilinca hafifce kuculur ve beyazlar. */
+    private void button(VertexConsumer glow, PoseStack.Pose pose, float[] r, int cell, boolean hovered,
+                        boolean pressed, int full) {
+        float in = pressed ? 0.07F : 0.0F;
+        float x0 = r[0] + in;
+        float x1 = r[1] - in;
+        float z0 = r[2] + in;
+        float z1 = r[3] - in;
+        box(glow, pose, b(x0, 11.82F, z0, x1, 11.86F, z1, cell), 0, false, full, 1F, 1F, 1F, 0.97F);
+        if (hovered || pressed) {
+            float t = 0.07F;
+            box(glow, pose, b(x0, 11.86F, z0, x1, 11.9F, z0 + t, LIGHT), 0, false, full, 1F, 1F, 1F, 1F);
+            box(glow, pose, b(x0, 11.86F, z1 - t, x1, 11.9F, z1, LIGHT), 0, false, full, 1F, 1F, 1F, 1F);
+            box(glow, pose, b(x0, 11.86F, z0 + t, x0 + t, 11.9F, z1 - t, LIGHT), 0, false, full, 1F, 1F, 1F, 1F);
+            box(glow, pose, b(x1 - t, 11.86F, z0 + t, x1, 11.9F, z1 - t, LIGHT), 0, false, full, 1F, 1F, 1F, 1F);
+        }
     }
 
     private void drawPanelText(PoseStack ps, MultiBufferSource buffer, Minecraft mc, boolean od,

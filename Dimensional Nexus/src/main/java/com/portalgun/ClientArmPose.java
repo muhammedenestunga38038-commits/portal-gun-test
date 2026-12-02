@@ -43,12 +43,12 @@ public class ClientArmPose {
         if (entity == mc.player) {
             recoil = Math.max(recoil, GunState.recoilK(now));
         }
-        float lift = recoil * 0.22F; // atista kollar hafifce kalkar, namlu yukselir
+        float lift = recoil * 0.16F; // atista kollar hafifce kalkar, namlu yukselir
 
         // Yururken / kosarken yumusak salinim
         double speed = entity.getDeltaMovement().horizontalDistance();
         float rate = entity.isSprinting() ? 0.9F : 0.55F;
-        float bob = (float) (Math.sin((entity.tickCount + partial) * rate) * Math.min(speed * 2.0, 0.6) * 0.05);
+        float bob = (float) (Math.sin((entity.tickCount + partial) * rate) * Math.min(speed * 2.0, 0.6) * 0.035);
 
         float headX = model.head.xRot;
         float headY = model.head.yRot;

@@ -228,10 +228,10 @@ public class PortalEntity extends Entity {
     /** Enerji patlamasi: parcaciklar namlu ucundan baslar ve bakilan yone dogru firlar. */
     private static void muzzleBurst(ServerLevel level, Vec3 p, Vec3 look, Vec3 right, Vec3 up, boolean overdrive) {
         RandomSource rnd = level.getRandom();
-        int count = overdrive ? 14 : 7;
+        int count = overdrive ? 10 : 5;
         for (int i = 0; i < count; i++) {
-            Vec3 dir = look.add(right.scale((rnd.nextDouble() - 0.5) * 0.45))
-                    .add(up.scale((rnd.nextDouble() - 0.5) * 0.45)).normalize();
+            Vec3 dir = look.add(right.scale((rnd.nextDouble() - 0.5) * 0.3))
+                    .add(up.scale((rnd.nextDouble() - 0.5) * 0.3)).normalize();
             // count = 0 -> (dx,dy,dz) hiz yonu olarak kullanilir
             level.sendParticles(ParticleTypes.DRAGON_BREATH, p.x, p.y, p.z, 0,
                     dir.x, dir.y, dir.z, 0.18 + rnd.nextDouble() * 0.22);
