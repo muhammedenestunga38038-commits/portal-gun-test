@@ -9,18 +9,20 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 
 /**
-- Ayri bir pencere degil: sadece fareyi serbest birakir ve silahin ust paneline bakan oyuncunun
-- tiklamalarini yakalar. Dugmeler silahin uzerinde (3D) cizilir, tiklama alanlari PortalGunRenderer'dan gelir.
+ * Ayri bir pencere degil: sadece fareyi serbest birakir ve silahin ust paneline bakan oyuncunun
+ * tiklamalarini yakalar. Dugmeler silahin uzerinde (3D) cizilir, tiklama alanlari PortalGunRenderer'dan gelir.
+ * Ekran acikken fare/klavye dunyaya gitmez (ates, blok kirma, etkilesim olmaz).
  *
-- Kapatma: Esc, panel tusu (ilk basista degil, tus birakildiktan sonraki basista) veya envanter tusu.
-- Tus basili tutulursa klavye tekrari paneli aninda kapatmaz / ac-kapa dongusu olusturmaz.
+ * Kapatma: Esc, panel tusu (tus birakildiktan sonraki basista), envanter tusu veya paneldeki "Ekrani Kapat".
+ * Tus basili tutulursa klavye tekrari paneli aninda kapatmaz / ac-kapa dongusu olusturmaz.
  *
-- Guvenlik agi: panelin tiklama alanlari hesaplanamazsa iki yedek dugme gosterilir.
-- Shift basili tutulursa sol ustte teshis satiri gorunur.
+ * Guvenlik agi: panelin tiklama alanlari hesaplanamazsa uc yedek dugme gosterilir.
+ * Shift basili tutulursa sol ustte teshis satiri gorunur.
  */
 public class NexusScreen extends Screen {
     private Button overdriveButton;
-    private Button closeButton;
+    private Button portalsButton;
+    private Button exitButton;
     private boolean closeArmed;
     private int lastHover = -1;
 
@@ -34,23 +36,25 @@ public class NexusScreen extends Screen {
         // Panel tusu hala basiliysa (acan basis), birakilana kadar kapatma tusu sayilmaz
         closeArmed = !ClientEvents.physicallyDown(mc, KeyBindings.OPEN_DISPLAY);
 
-        int w = 124;
+        int w = 112;
         int h = 20;
         int y = this.height - 92;
+        int x = this.width / 2 - (w * 3 + 8) / 2;
         overdriveButton = addRenderableWidget(Button.builder(Component.translatable("screen.portalgun.toggle_overdrive"),
-                b -> toggleOverdrive()).bounds(this.width / 2 - w - 4, y, w, h).build());
-        closeButton = addRenderableWidget(Button.builder(Component.translatable("screen.portalgun.close_portals"),
-                b -> closePortals()).bounds(this.width / 2 + 4, y, w, h).build());
+                b -> toggleOverdrive()).bounds(x, y, w, h).build());
+        portalsButton = addRenderableWidget(Button.builder(Component.translatable("screen.portalgun.close_portals"),
+                b -> closePortals()).bounds(x + w + 4, y, w, h).build());
+        exitButton = addRenderableWidget(Button.builder(Component.translatable("screen.portalgun.close"),
+                b -> onClose()).bounds(x + (w + 4) * 2, y, w, h).build());
     }
 
     private static void toggleOverdrive() {
         ModNetwork.CHANNEL.sendToServer(new ToggleOverdrivePacket());
     }
 
+    /** Sunucu portallari kapatir ve guncel durumu geri gonderir (istemci tahmin etmez). */
     private static void closePortals() {
         ModNetwork.CHANNEL.sendToServer(new ClosePortalsPacket());
-        GunState.violetActive = false;
-        GunState.pinkActive = false;
     }
 
     @Override
@@ -89,12 +93,11 @@ public class NexusScreen extends Screen {
     @Override
     public void removed() {
         GunState.hover = -1;
-        GunState.RECT_VALID[0] = false;
-        GunState.RECT_VALID[1] = false;
+        GunState.invalidateRects();
     }
 
     private static int hit(double mx, double my) {
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < GunState.BUTTONS; i++) {
             if (GunState.RECT_VALID[i]) {
                 float[] r = GunState.RECTS[i];
                 if (mx >= r[0] && mx <= r[2] && my >= r[1] && my <= r[3]) {
@@ -105,25 +108,36 @@ public class NexusScreen extends Screen {
         return -1;
     }
 
+    private static boolean panelReady() {
+        for (int i = 0; i < GunState.BUTTONS; i++) {
+            if (!GunState.RECT_VALID[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        boolean panelOk = GunState.RECT_VALID[0] && GunState.RECT_VALID[1];
+        boolean panelOk = panelReady();
         int hover = hit(mouseX, mouseY);
         GunState.hover = hover;
         if (hover != lastHover && hover >= 0) { // ustune gelince hafif tik sesi
             Minecraft.getInstance().getSoundManager()
-                    .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), 1.7F, 0.25F));
+                    .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.7F, 0.25F));
         }
         lastHover = hover;
         overdriveButton.visible = !panelOk;
-        closeButton.visible = !panelOk;
+        portalsButton.visible = !panelOk;
+        exitButton.visible = !panelOk;
 
         Component hint = Component.translatable("screen.portalgun.hint", KeyBindings.OPEN_DISPLAY.getTranslatedKeyMessage());
         g.drawCenteredString(this.font, hint, this.width / 2, this.height - 62, 0xFFD9B8FF);
 
         if (hasShiftDown()) {
-            String dbg = String.format("anim=%.2f prev=%.2f rects=%b/%b hover=%d", GunState.screenAnim,
-                    GunState.screenAnimPrev, GunState.RECT_VALID[0], GunState.RECT_VALID[1], GunState.hover);
+            String dbg = String.format("anim=%.2f prev=%.2f rects=%b/%b/%b hover=%d portals=%d", GunState.screenAnim,
+                    GunState.screenAnimPrev, GunState.RECT_VALID[0], GunState.RECT_VALID[1], GunState.RECT_VALID[2],
+                    GunState.hover, GunState.activeCount());
             g.drawString(this.font, dbg, 6, 6, 0xFFFFFF55);
         }
         super.render(g, mouseX, mouseY, partialTick);
@@ -134,18 +148,22 @@ public class NexusScreen extends Screen {
         if (button == 0) {
             int i = hit(mouseX, mouseY);
             if (i >= 0) {
-                if (i == 0) {
-                    toggleOverdrive();
-                } else {
-                    closePortals();
-                }
                 Minecraft mc = Minecraft.getInstance();
                 GunState.pressIndex = i;
                 GunState.pressTime = mc.level != null ? mc.level.getGameTime() : 0L;
-                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.get(), 1.0F));
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                if (i == 0) {
+                    toggleOverdrive();
+                } else if (i == 1) {
+                    closePortals();
+                } else {
+                    onClose();
+                }
                 return true;
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        // Panel disindaki tiklamalar yutulur: dunyaya (ates / blok) gitmez
+        super.mouseClicked(mouseX, mouseY, button);
+        return true;
     }
 }

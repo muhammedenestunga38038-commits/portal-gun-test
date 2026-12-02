@@ -1,13 +1,14 @@
 package com.portalgun;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import java.util.UUID;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -38,8 +39,17 @@ public class ClientEvents {
         return false;
     }
 
+    /** Panel acikken (veya acilip kapanirken) dunyaya ates/etkilesim gitmesin. */
+    private static boolean panelBusy(Minecraft mc) {
+        return mc.screen instanceof NexusScreen || GunState.screenAnim > 0.05F;
+    }
+
     /** Ikinci (pembe) portali atar: animasyonu baslatir ve sunucuya paket yollar. */
     private static void fireSecondary(Player player) {
+        Minecraft mc = Minecraft.getInstance();
+        if (panelBusy(mc)) {
+            return;
+        }
         ItemStack gun = PortalGunItem.heldGun(player);
         if (gun.isEmpty() || player.getCooldowns().isOnCooldown(gun.getItem())) {
             return;
@@ -56,12 +66,27 @@ public class ClientEvents {
         }
     }
 
-    /** Bloga sol tik: kazmayi iptal et, ikinci portali at. */
+    /** Bloga sol tik: kazmayi iptal et, ikinci portali at (panel acikken hicbir sey yapma). */
     @SubscribeEvent
     public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
         if (event.getLevel().isClientSide() && PortalGunItem.isHolding(event.getEntity())) {
             event.setCanceled(true);
             fireSecondary(event.getEntity());
+        }
+    }
+
+    /** Sag tik (kullan): panel acikken blok etkilesimi / ates olmasin. */
+    @SubscribeEvent
+    public static void onRightClick(PlayerInteractEvent.RightClickItem event) {
+        if (event.getLevel().isClientSide() && PortalGunItem.isHolding(event.getEntity()) && panelBusy(Minecraft.getInstance())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getLevel().isClientSide() && PortalGunItem.isHolding(event.getEntity()) && panelBusy(Minecraft.getInstance())) {
+            event.setCanceled(true);
         }
     }
 
@@ -78,7 +103,19 @@ public class ClientEvents {
         }
     }
 
-    /** Halka donus hizi, tuslar, panel animasyonu ve aktif portal taramasi. */
+    /** Dunyadan cikinca eski portal durumu kalmasin (yeni dunyada sunucu yeniden gonderir). */
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        GunState.violetActive = false;
+        GunState.pinkActive = false;
+        GunState.screenAnim = 0.0F;
+        GunState.screenAnimPrev = 0.0F;
+        GunState.hover = -1;
+        GunState.invalidateRects();
+        openArmed = true;
+    }
+
+    /** Halka donus hizi, tuslar ve panel animasyonu. */
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         Minecraft mc = Minecraft.getInstance();
@@ -94,9 +131,15 @@ public class ClientEvents {
         boolean overdrive = holding && PortalGunItem.isOverdrive(held);
         long now = mc.level.getGameTime();
 
-        double target = (overdrive ? 14.0 : 5.0) + GunState.fireK(now) * 40.0;
+        // Overdrive'da halkalar belirgin sekilde daha hizli doner
+        double target = (overdrive ? 24.0 : 5.0) + GunState.fireK(now) * 45.0;
         GunState.ringSpeed += (target - GunState.ringSpeed) * 0.25;
         GunState.ringAngle += GunState.ringSpeed;
+
+        // Overdrive acikken hafif enerji nabzi sesi
+        if (overdrive && now % 70 == 0) {
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.FIRE_ZAP.get(), 0.55F, 0.12F));
+        }
 
         // Panel animasyonu: sabit hizli dogrusal adim (render tarafinda yumusatilir), ac-kapa titremesi yok
         GunState.screenAnimPrev = GunState.screenAnim;
@@ -114,8 +157,6 @@ public class ClientEvents {
         }
         while (KeyBindings.CLOSE_PORTALS.consumeClick()) {
             ModNetwork.CHANNEL.sendToServer(new ClosePortalsPacket());
-            GunState.violetActive = false;
-            GunState.pinkActive = false;
         }
 
         // Paneli ac: tus once birakilmis olmali ve silah tik basinda zaten elde olmali
@@ -131,21 +172,6 @@ public class ClientEvents {
 
         if (now % 200 == 0) {
             GunState.prune(now);
-        }
-        if (holding && now % 10 == 0) {
-            UUID id = mc.player.getUUID();
-            boolean violet = false;
-            boolean pink = false;
-            for (PortalEntity p : mc.level.getEntitiesOfClass(PortalEntity.class,
-                    mc.player.getBoundingBox().inflate(200.0), q -> id.equals(q.getSyncedOwner()))) {
-                if (p.getColor() == PortalEntity.BLUE) {
-                    violet = true;
-                } else {
-                    pink = true;
-                }
-            }
-            GunState.violetActive = violet;
-            GunState.pinkActive = pink;
         }
     }
 }

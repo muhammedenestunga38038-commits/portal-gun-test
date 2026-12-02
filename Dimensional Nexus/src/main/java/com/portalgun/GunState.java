@@ -19,9 +19,23 @@ public final class GunState {
     public static float screenAnim = 0.0F;
     public static float screenAnimPrev = 0.0F;
 
-    /** Ust paneldeki dugmelerin ekran (GUI) koordinatlari: [0] = Overdrive, [1] = Portallari Kapat. {x0, y0, x1, y1} */
-    public static final float[][] RECTS = new float[2][4];
-    public static final boolean[] RECT_VALID = new boolean[2];
+    /** Ust paneldeki dugmelerin ekran (GUI) koordinatlari: [0] = Overdrive, [1] = Portallari Kapat, [2] = Ekrani Kapat. {x0, y0, x1, y1} */
+    public static final int BUTTONS = 3;
+    public static final float[][] RECTS = new float[BUTTONS][4];
+    public static final boolean[] RECT_VALID = new boolean[BUTTONS];
+
+    /** Portal durumu sunucudan en son ne zaman arttı (panel parlamasi icin, ms). */
+    public static long stateChangeMs = 0L;
+
+    public static int activeCount() {
+        return (violetActive ? 1 : 0) + (pinkActive ? 1 : 0);
+    }
+
+    public static void invalidateRects() {
+        for (int i = 0; i < BUTTONS; i++) {
+            RECT_VALID[i] = false;
+        }
+    }
     public static int hover = -1;
     /** Son tiklanan dugme ve oyun tiki (basilma animasyonu icin). */
     public static int pressIndex = -1;

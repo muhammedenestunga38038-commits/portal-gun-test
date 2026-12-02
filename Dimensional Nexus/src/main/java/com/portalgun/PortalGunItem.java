@@ -67,6 +67,9 @@ public class PortalGunItem extends Item {
             player.displayClientMessage(Component.translatable("message.portalgun.no_surface"), true);
         } else if (result == PortalEntity.PlaceResult.INVALID) {
             player.displayClientMessage(Component.translatable("message.portalgun.invalid"), true);
+        } else {
+            player.displayClientMessage(Component.translatable("message.portalgun.portals_active",
+                    PortalRegistry.count(player.getUUID())), true);
         }
         player.getCooldowns().addCooldown(gun, overdrive ? 2 : 6);
         // Yakindaki oyuncular da geri tepme animasyonunu gorsun

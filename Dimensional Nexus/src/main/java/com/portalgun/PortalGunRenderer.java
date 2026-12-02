@@ -61,9 +61,12 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
     private static final float CZ = 8.0F; // namlu ekseni z
     private static final float PY = 11.84F; // ust panel yuzeyi
 
-    // Ust panel duzeni (x = ileri/ekranda yukari, z = sag/ekranda sag): {x0, x1, z0, z1}
-    private static final float[] BTN_OD = {2.2F, 2.95F, 6.45F, 9.55F};
-    private static final float[] BTN_CLOSE = {1.35F, 2.1F, 6.45F, 9.55F};
+    // Ust panel duzeni (x = ileri/ekranda yukari, z = sag/ekranda sag). Dugmeler: {x0, x1, z0, z1}
+    private static final float[][] BTN = {
+        {2.45F, 2.90F, 6.45F, 9.55F},  // 0: Overdrive ac/kapat
+        {1.96F, 2.41F, 6.45F, 9.55F},  // 1: Portallari kapat
+        {1.47F, 1.92F, 6.45F, 9.55F},  // 2: Ekrani kapat
+    };
 
     /** Panel metinleri icin: yerel (sag, yukari, normal) -> silah uzayi (+Z, +X, +Y). */
     private static final Matrix4f TEXT_PLANE = new Matrix4f(
@@ -72,13 +75,8 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
             0, 1, 0, 0,
             0, 0, 0, 1);
 
-    /** Silah uzayi -> gorunum uzayi (inceleme): ileri(+X) -> ekranda yukari, sag(+Z) -> ekranda sag, ust(+Y) -> kameraya. */
-    private static final Matrix4f INSPECT_ROT = new Matrix4f(
-            0, 1, 0, 0,
-            0, 0, 1, 0,
-            1, 0, 0, 0,
-            0, 0, 0, 1);
-    private static final float INSPECT_SCALE = 2.2F / 16.0F;
+    /** Inceleme pozunda silah birimi basina gorunum uzayi olcegi (panel ekranda ~%40 yer kaplar). */
+    private static final float INSPECT_SCALE = 2.5F / 16.0F;
 
     private static float[] b(float x1, float y1, float z1, float x2, float y2, float z2, int cell) {
         return new float[] {x1, y1, z1, x2, y2, z2, cell};
@@ -265,6 +263,13 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
                     1F, 1F, 1F, 0.75F * fireK);
         }
 
+        // Overdrive: namlu ucunda surekli nabiz atan pembe enerji
+        if (od) {
+            float f = 0.35F + 0.25F * pulse;
+            box(glow, pose, b(17.0F - f, CY - f, CZ - f, 17.0F + f, CY + f, CZ + f, PINK), 0, false, full,
+                    1F, 1F, 1F, 0.35F + 0.25F * pulse);
+        }
+
         // Enerji cekirdegi: icte parlak kup + dista saydam kup, ters yonlerde doner
         float grow = 1.0F + 0.3F * fireK;
         float inner = 0.55F * grow * (0.9F + 0.1F * pulse);
@@ -290,24 +295,23 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         ring(ps, glow, 16.9F, 1.35F * expand, (float) (ang * 2.0 % 360.0), 6, 0.4F, 0.9F, 0.25F, LIGHT, full, inten, tg, tb);
 
         // ---------------- 3) Ust panel
-        boolean charging = mc.player != null && mc.player.getCooldowns().isOnCooldown(stack.getItem());
+        boolean charging = isCharging(mc, stack, now);
         boolean both = GunState.violetActive && GunState.pinkActive;
         pose = ps.last();
-        if (first && ease > 0.5F) {
-            drawPanelButtons(glow, pose, od, full, now);
-            drawPanelLeds(glow, pose, od, full, 3.1F, 3.6F);
+        drawPanelFlash(glow, pose, full, both);
+        if (inspecting) {
+            drawInspectPanel(glow, pose, od, full, now);
             if (ease > 0.9F) {
-                captureRect(0, pose, BTN_OD, mc);
-                captureRect(1, pose, BTN_CLOSE, mc);
+                for (int i = 0; i < GunState.BUTTONS; i++) {
+                    captureRect(i, pose, BTN[i], mc);
+                }
             } else {
-                GunState.RECT_VALID[0] = false;
-                GunState.RECT_VALID[1] = false;
+                GunState.invalidateRects();
             }
             drawPanelText(ps, buffer, mc, od, charging, both);
         } else {
             if (first) {
-                GunState.RECT_VALID[0] = false;
-                GunState.RECT_VALID[1] = false;
+                GunState.invalidateRects();
             }
             // Bosta: yazi yok, sadece temiz durum cubugu ve 3 LED
             int statusCell = charging ? AMBER : (both ? MINT : LIGHT);
@@ -318,6 +322,13 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         ps.popPose();
     }
 
+    /** Silah az once ateslendiyse (veya bekleme suresindeyse) "sarj oluyor". Paneldeki durumla senkron. */
+    private static boolean isCharging(Minecraft mc, ItemStack stack, double now) {
+        boolean cooldown = mc.player != null && mc.player.getCooldowns().isOnCooldown(stack.getItem());
+        double sinceFire = now - GunState.lastFireTick;
+        return cooldown || (sinceFire >= 0.0 && sinceFire < 5.0);
+    }
+
     // ------------------------------------------------------------------ ust panel
 
     /** Violet / Pembe portal LED'leri ve (bosta) Overdrive LED'i. x0..x1 = LED satiri. */
@@ -326,34 +337,62 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         float p = GunState.pinkActive ? 1.0F : 0.18F;
         box(glow, pose, b(x0, 11.82F, 6.5F, x1, 11.9F, 7.1F, PURPLE), 0, false, full, v, v, v, 1F);
         box(glow, pose, b(x0, 11.82F, 8.9F, x1, 11.9F, 9.5F, PINK), 0, false, full, p, p, p, 1F);
-        if (x1 - x0 > 0.7F) { // bosta: ortada Overdrive LED'i
-            float o = od ? 1.0F : 0.18F;
-            box(glow, pose, b(x0, 11.82F, 7.7F, x1, 11.9F, 8.3F, od ? PINK : DEEP), 0, false, full, o, o, o, 1F);
-        }
+        float o = od ? 1.0F : 0.18F;
+        box(glow, pose, b(x0, 11.82F, 7.7F, x1, 11.9F, 8.3F, od ? PINK : DEEP), 0, false, full, o, o, o, 1F);
     }
 
-    private void drawPanelButtons(VertexConsumer glow, PoseStack.Pose pose, boolean od, int full, double now) {
+    /** Portal durumu degisince (acilinca) panelin kenarinda kisa bir parlama. */
+    private void drawPanelFlash(VertexConsumer glow, PoseStack.Pose pose, int full, boolean both) {
+        long dt = System.currentTimeMillis() - GunState.stateChangeMs;
+        if (dt < 0L || dt > 700L) {
+            return;
+        }
+        float a = 1.0F - dt / 700.0F;
+        int cell = both ? MINT : LIGHT;
+        float t = 0.09F;
+        box(glow, pose, b(4.31F, 11.82F, 6.3F, 4.4F, 11.92F, 9.7F, cell), 0, false, full, 1F, 1F, 1F, a);
+        box(glow, pose, b(1.2F, 11.82F, 6.3F, 1.29F, 11.92F, 9.7F, cell), 0, false, full, 1F, 1F, 1F, a);
+        box(glow, pose, b(1.29F, 11.82F, 6.3F, 4.31F, 11.92F, 6.3F + t, cell), 0, false, full, 1F, 1F, 1F, a);
+        box(glow, pose, b(1.29F, 11.82F, 9.7F - t, 4.31F, 11.92F, 9.7F, cell), 0, false, full, 1F, 1F, 1F, a);
+    }
+
+    /** Inceleme paneli: portal satir LED'leri + 3 dugme. */
+    private void drawInspectPanel(VertexConsumer glow, PoseStack.Pose pose, boolean od, int full, double now) {
+        float v = GunState.violetActive ? 1.0F : 0.2F;
+        float p = GunState.pinkActive ? 1.0F : 0.2F;
+        box(glow, pose, b(3.65F, 11.82F, 6.5F, 3.93F, 11.9F, 6.9F, PURPLE), 0, false, full, v, v, v, 1F);
+        box(glow, pose, b(3.29F, 11.82F, 6.5F, 3.57F, 11.9F, 6.9F, PINK), 0, false, full, p, p, p, 1F);
+
         int hover = GunState.hover;
         double pressAge = now - GunState.pressTime;
-        boolean pressOd = GunState.pressIndex == 0 && pressAge >= 0.0 && pressAge < 6.0;
-        boolean pressClose = GunState.pressIndex == 1 && pressAge >= 0.0 && pressAge < 6.0;
-        int odCell = pressOd ? LIGHT : (od ? (hover == 0 ? MAGENTA : PINK) : (hover == 0 ? PURPLE : MID));
-        int closeCell = pressClose ? LIGHT : (hover == 1 ? PINK : DEEP);
-        button(glow, pose, BTN_OD, odCell, hover == 0, pressOd, full);
-        button(glow, pose, BTN_CLOSE, closeCell, hover == 1, pressClose, full);
+        for (int i = 0; i < GunState.BUTTONS; i++) {
+            boolean pressed = GunState.pressIndex == i && pressAge >= 0.0 && pressAge < 6.0;
+            boolean hovered = hover == i;
+            int cell;
+            if (pressed) {
+                cell = LIGHT;
+            } else if (i == 0) {
+                cell = od ? (hovered ? MAGENTA : PINK) : (hovered ? PURPLE : MID);
+            } else if (i == 1) {
+                cell = hovered ? PINK : DEEP;
+            } else {
+                cell = hovered ? GRAY : DGRAY;
+            }
+            button(glow, pose, BTN[i], cell, hovered, pressed, full);
+        }
     }
 
     /** Dugme: zemin + (ustune gelince) parlak cerceve; basilinca hafifce kuculur ve beyazlar. */
     private void button(VertexConsumer glow, PoseStack.Pose pose, float[] r, int cell, boolean hovered,
                         boolean pressed, int full) {
-        float in = pressed ? 0.07F : 0.0F;
+        float in = pressed ? 0.06F : 0.0F;
         float x0 = r[0] + in;
         float x1 = r[1] - in;
         float z0 = r[2] + in;
         float z1 = r[3] - in;
         box(glow, pose, b(x0, 11.82F, z0, x1, 11.86F, z1, cell), 0, false, full, 1F, 1F, 1F, 0.97F);
         if (hovered || pressed) {
-            float t = 0.07F;
+            float t = 0.06F;
             box(glow, pose, b(x0, 11.86F, z0, x1, 11.9F, z0 + t, LIGHT), 0, false, full, 1F, 1F, 1F, 1F);
             box(glow, pose, b(x0, 11.86F, z1 - t, x1, 11.9F, z1, LIGHT), 0, false, full, 1F, 1F, 1F, 1F);
             box(glow, pose, b(x0, 11.86F, z0 + t, x0 + t, 11.9F, z1 - t, LIGHT), 0, false, full, 1F, 1F, 1F, 1F);
@@ -361,35 +400,51 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         }
     }
 
+    /** Panel metinleri (hepsi dil dosyalarindan: screen.portalgun.*). */
     private void drawPanelText(PoseStack ps, MultiBufferSource buffer, Minecraft mc, boolean od,
                                boolean charging, boolean both) {
         Font font = mc.font;
         float ty = 11.9F;
+
+        // Durum: HAZIR / SARJ OLUYOR / PORTALLAR AKTIF
         String status = Component.translatable(charging ? "screen.portalgun.status.charging"
                 : (both ? "screen.portalgun.status.live" : "screen.portalgun.status.ready")).getString();
         int statusColor = charging ? 0xFFFFC857 : (both ? 0xFF78FFBE : 0xFFE0C2FF);
-        text(ps, buffer, font, status, 4.0F, ty, CZ, 3.0F, 0.075F, statusColor);
+        text(ps, buffer, font, status, 4.2F, ty, CZ, 3.0F, 0.34F, statusColor);
 
-        text(ps, buffer, font, Component.translatable("screen.portalgun.violet_short").getString(),
-                3.35F, ty, 7.75F, 0.9F, 0.05F, GunState.violetActive ? 0xFFB07CFF : 0xFF7B6A99);
-        text(ps, buffer, font, Component.translatable("screen.portalgun.pink_short").getString(),
-                3.35F, ty, 8.55F, 0.9F, 0.05F, GunState.pinkActive ? 0xFFFF6FD8 : 0xFF7B6A99);
+        // Mor / pembe portal durumu
+        boolean v = GunState.violetActive;
+        boolean p = GunState.pinkActive;
+        String violet = Component.translatable("screen.portalgun.violet",
+                Component.translatable(v ? "screen.portalgun.online" : "screen.portalgun.offline")).getString();
+        String pink = Component.translatable("screen.portalgun.pink",
+                Component.translatable(p ? "screen.portalgun.online" : "screen.portalgun.offline")).getString();
+        text(ps, buffer, font, violet, 3.79F, ty, 8.3F, 2.5F, 0.28F, v ? 0xFFB07CFF : 0xFF8C7CAA);
+        text(ps, buffer, font, pink, 3.43F, ty, 8.3F, 2.5F, 0.28F, p ? 0xFFFF6FD8 : 0xFF8C7CAA);
 
+        // Aktif portal sayisi
+        int count = GunState.activeCount();
+        String countText = Component.translatable("screen.portalgun.count", count).getString();
+        text(ps, buffer, font, countText, 3.09F, ty, CZ, 3.0F, 0.26F, count == 2 ? 0xFF78FFBE : 0xFFD9B8FF);
+
+        // Dugme etiketleri
         String odLabel = Component.translatable("screen.portalgun.overdrive",
                 Component.translatable(od ? "screen.portalgun.on" : "screen.portalgun.off")).getString();
-        text(ps, buffer, font, odLabel, (BTN_OD[0] + BTN_OD[1]) / 2.0F, ty, CZ, 2.9F, 0.07F, 0xFFFFFFFF);
-        String closeLabel = Component.translatable("screen.portalgun.close_portals").getString();
-        text(ps, buffer, font, closeLabel, (BTN_CLOSE[0] + BTN_CLOSE[1]) / 2.0F, ty, CZ, 2.9F, 0.07F, 0xFFFFE8F5);
+        text(ps, buffer, font, odLabel, (BTN[0][0] + BTN[0][1]) / 2.0F, ty, CZ, 2.9F, 0.34F, 0xFFFFFFFF);
+        text(ps, buffer, font, Component.translatable("screen.portalgun.close_portals").getString(),
+                (BTN[1][0] + BTN[1][1]) / 2.0F, ty, CZ, 2.9F, 0.34F, 0xFFFFE8F5);
+        text(ps, buffer, font, Component.translatable("screen.portalgun.close").getString(),
+                (BTN[2][0] + BTN[2][1]) / 2.0F, ty, CZ, 2.9F, 0.34F, 0xFFE0E0F0);
     }
 
-    /** Ust yuzeye yatik metin: soldan saga = +Z, yukari = +X (namlu yonu). */
+    /** Ust yuzeye yatik metin: soldan saga = +Z, yukari = +X (namlu yonu). Genislige VE yukseklige sigdirilir. */
     private static void text(PoseStack ps, MultiBufferSource buffer, Font font, String s, float xCenter,
-                             float y, float zCenter, float maxWidth, float baseScale, int color) {
+                             float y, float zCenter, float maxWidth, float maxHeight, int color) {
         float w = font.width(s);
         if (w <= 0.0F) {
             return;
         }
-        float scale = Math.min(baseScale, maxWidth / w);
+        float scale = Math.min(maxWidth / w, maxHeight / 8.0F);
         ps.pushPose();
         ps.translate(xCenter + 4.0F * scale, y, zCenter - w * scale / 2.0F);
         ps.mulPoseMatrix(TEXT_PLANE);
@@ -432,28 +487,41 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         GunState.RECT_VALID[index] = true;
     }
 
-    /** Silahin mevcut elde duruslu donusumunu, ust paneli kameraya donuk "inceleme" donusumuyle harmanlar. */
+    /**
+     * Ust paneli kameraya cevirir ve ekran ortasina getirir.
+     *
+     * Hicbir eksen varsayimina dayanmaz: silahin mevcut (elde) donusumu m0 uzerinden panelin sag / yukari /
+     * normal yonleri gorunum uzayinda olculur, sonra bu uc yon ekran eksenlerine (sag, yukari, kameraya) cevrilir.
+     * Gecis, m0'dan inceleme pozuna "delta" donusumunun yumusakca uygulanmasidir (e = 0 -> m0, e = 1 -> inceleme).
+     */
     private static void blendToInspect(PoseStack ps, float e) {
         Matrix4f m0 = new Matrix4f(ps.last().pose());
-        Matrix4f m1 = new Matrix4f()
-                .translate(0.0F, -0.02F, -0.62F)
-                .mul(INSPECT_ROT)
-                .scale(INSPECT_SCALE)
-                .translate(-2.8F, -PY, -CZ);
 
-        Vector3f t0 = m0.getTranslation(new Vector3f());
-        Vector3f t1 = m1.getTranslation(new Vector3f());
-        Vector3f s0 = m0.getScale(new Vector3f());
-        Vector3f s1 = m1.getScale(new Vector3f());
-        Quaternionf q0 = m0.getNormalizedRotation(new Quaternionf());
-        Quaternionf q1 = m1.getNormalizedRotation(new Quaternionf());
+        Vector3f p0 = m0.transformPosition(new Vector3f(2.8F, PY, CZ));            // panel merkezi (gorunum uzayi)
+        Vector3f r = m0.transformDirection(new Vector3f(0.0F, 0.0F, 1.0F)).normalize(); // yazi sagi
+        Vector3f u = m0.transformDirection(new Vector3f(1.0F, 0.0F, 0.0F)).normalize(); // yazi yukarisi
+        Vector3f n = r.cross(u, new Vector3f()).normalize();                          // panel normali
+        Vector3f u2 = n.cross(r, new Vector3f()).normalize();
 
-        Vector3f t = t0.lerp(t1, e, new Vector3f());
-        Vector3f sc = s0.lerp(s1, e, new Vector3f());
-        Quaternionf q = q0.slerp(q1, e, new Quaternionf());
+        // Sutunlari (r, u2, n) olan matrisin tersi: r -> +X (sag), u -> +Y (yukari), n -> +Z (kameraya)
+        Matrix3f basis = new Matrix3f(r.x, r.y, r.z, u2.x, u2.y, u2.z, n.x, n.y, n.z);
+        Quaternionf full = basis.transpose(new Matrix3f()).getNormalizedRotation(new Quaternionf());
+        Quaternionf q = new Quaternionf().slerp(full, e);
 
-        ps.last().pose().set(new Matrix4f().translation(t).rotate(q).scale(sc));
-        ps.last().normal().set(new Matrix3f().rotation(q));
+        float curScale = m0.getScale(new Vector3f()).x;
+        float factor = curScale > 1.0E-6F ? INSPECT_SCALE / curScale : 1.0F;
+        float fs = 1.0F + (factor - 1.0F) * e;
+
+        Vector3f pos = p0.lerp(new Vector3f(0.0F, -0.02F, -0.62F), e, new Vector3f());
+        Matrix4f delta = new Matrix4f()
+                .translate(pos)
+                .rotate(q)
+                .scale(fs)
+                .translate(-p0.x, -p0.y, -p0.z);
+        Matrix4f result = delta.mul(m0, new Matrix4f());
+
+        ps.last().pose().set(result);
+        ps.last().normal().set(new Matrix3f().rotation(result.getNormalizedRotation(new Quaternionf())));
     }
 
     // ------------------------------------------------------------------ eller

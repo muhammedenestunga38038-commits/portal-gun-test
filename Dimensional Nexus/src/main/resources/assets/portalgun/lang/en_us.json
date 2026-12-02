@@ -45,5 +45,7 @@
   "screen.portalgun.close": "Close Display",
   "screen.portalgun.hint": "Click the panel buttons (%s or Esc to close)",
   "screen.portalgun.violet_short": "Violet",
-  "screen.portalgun.pink_short": "Pink"
+  "screen.portalgun.pink_short": "Pink",
+  "screen.portalgun.count": "Active portals: %s/2",
+  "message.portalgun.portals_active": "Active portals: %s/2"
 }

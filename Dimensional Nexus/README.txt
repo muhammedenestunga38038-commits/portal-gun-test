@@ -47,3 +47,6 @@ Sorun giderme: R ekranindayken Shift basili tut, sol ustte "anim=... rects=..." 
 
 PANEL TUSU: Tusu basili tutmak paneli ac-kapa dongusune sokmaz; hotbar rakamiyla (1-9) ayni tusu kullansan bile silahi o tusla secmek paneli acmaz.
 Kapatma: Esc, panel tusu veya envanter tusu.
+
+PANEL: Durum (HAZIR / SARJ OLUYOR / PORTALLAR AKTIF), mor ve pembe portal durumu, aktif portal sayisi, Overdrive ac/kapat, Portallari kapat ve Ekrani kapat dugmeleri panelin uzerinde.
+Portal durumu sunucudan paketle gelir (portal acilinca / kapaninca / giris yapinca), panel hic tahmin yurutmez. Panel acikken ates, blok kirma ve etkilesim engellenir.

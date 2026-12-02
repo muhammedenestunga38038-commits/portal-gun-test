@@ -45,5 +45,7 @@
   "screen.portalgun.close": "Ekranı Kapat",
   "screen.portalgun.hint": "Panel düğmelerine tıkla (kapatmak için %s veya Esc)",
   "screen.portalgun.violet_short": "Mor",
-  "screen.portalgun.pink_short": "Pembe"
+  "screen.portalgun.pink_short": "Pembe",
+  "screen.portalgun.count": "Aktif portal: %s/2",
+  "message.portalgun.portals_active": "Aktif portal: %s/2"
 }

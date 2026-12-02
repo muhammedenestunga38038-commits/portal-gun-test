@@ -141,6 +141,7 @@ public class PortalEntity extends Entity {
         play(level, player.getX(), player.getY(), player.getZ(), ModSounds.FIRE_ZAP.get(), 0.6F, 1.0F);
         if (overdrive) {
             play(level, player.getX(), player.getY(), player.getZ(), ModSounds.FIRE_OVERDRIVE.get(), 0.8F, 1.0F);
+            play(level, player.getX(), player.getY(), player.getZ(), ModSounds.FIRE_ZAP.get(), 0.7F, 0.7F);
         }
 
         if (hit.getType() == HitResult.Type.MISS) {
@@ -436,6 +437,24 @@ public class PortalEntity extends Entity {
             sl.sendParticles(dust, p.x, p.y, p.z, 1, 0.05, 0.05, 0.05, 0.0);
         }
         sl.sendParticles(ParticleTypes.PORTAL, c.x, c.y, c.z, boosted ? 5 : 2, 0.3, 0.6, 0.3, 0.15);
+    }
+
+    // ---------------------------------------------------------------- sunucu kaydi (panel senkronu)
+
+    @Override
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
+        if (!level().isClientSide) {
+            PortalRegistry.add(this);
+        }
+    }
+
+    @Override
+    public void onRemovedFromWorld() {
+        super.onRemovedFromWorld();
+        if (!level().isClientSide) {
+            PortalRegistry.remove(this);
+        }
     }
 
     // ---------------------------------------------------------------- gorunurluk duzeltmesi

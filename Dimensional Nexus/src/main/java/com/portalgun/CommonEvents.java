@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -21,6 +22,20 @@ public class CommonEvents {
                 PortalGunItem.shoot(sp, PortalEntity.ORANGE);
             }
         }
+    }
+
+    /** Oyuncu girince portal durumunu (sunucudaki gercek durum) istemciye gonder. */
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp) {
+            PortalRegistry.sendState(sp);
+        }
+    }
+
+    /** Dunya kapaninca kayit temizlenir (tek oyunculu dunyalar arasi eski portal referansi kalmasin). */
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        PortalRegistry.clear();
     }
 
     /** Silah uretilince (crafting) "Nexus Online" basarimini verir. */
