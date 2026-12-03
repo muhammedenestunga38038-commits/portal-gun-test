@@ -53,3 +53,5 @@ Portal durumu sunucudan paketle gelir (portal acilinca / kapaninca / giris yapin
 
 PORTAL GORUNUMU: tek girdap dokusu surekli doner (kare atlamasi yok); 3 katman farkli hiz/yonde doner, ic katmanlar kameraya gore kayar (tunel/derinlik hissi), iki ters donen enerji halkasi + isik halesi. Acilis (iris + parlama), aktif (nabiz) ve kapanis (donus hizlanir, kuculur, 6 tik) ayni egriyi kullanir. Parcaciklar istemcide uretilir (ag trafigi yok).
 Panel: R ekraninda yedek dugmeler kaldirildi, yalnizca silahin ustundeki panel dugmeleri kaldi.
+
+PORTAL (v3): kendi shader'imiz (shaders/core/portal_vortex.*) ile tamamen prosedurel girdap: iki derinlik katmani + paralaks, kara delik ve akrasyon halkasi, akan enerji damarlari, yildizlar, akan enerji halkasi, isik halesi; acilis/aktif/kapanis ayni egride. Shader yuklenemezse (logda "Portal girdabi shader'i yuklenemedi" yazar) eski dokulu portal otomatik devreye girer.
