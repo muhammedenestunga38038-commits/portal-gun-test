@@ -10,6 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -101,6 +102,39 @@ public class ClientEvents {
                 && mc.player.getOffhandItem().getItem() instanceof PortalGunItem) {
             event.setCanceled(true);
         }
+    }
+
+    /** Birinci sahista atista kameraya kisa, gorsel bir tepme (nisan degismez, sadece goruntu). */
+    @SubscribeEvent
+    public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!cameraKickAllowed(mc)) {
+            return;
+        }
+        boolean od = PortalGunItem.isOverdrive(PortalGunItem.heldGun(mc.player));
+        double now = mc.level.getGameTime() + event.getPartialTick();
+        float rk = GunState.recoilK(now, od);
+        float mul = od ? 1.8F : 1.0F;
+        float side = GunState.lastFireTick % 2L == 0L ? 1.0F : -1.0F;
+        event.setPitch(event.getPitch() - rk * 0.9F * mul);
+        event.setRoll(event.getRoll() + rk * 0.5F * mul * side);
+    }
+
+    @SubscribeEvent
+    public static void onFov(ViewportEvent.ComputeFov event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!event.usedConfiguredFov() || !cameraKickAllowed(mc)) {
+            return;
+        }
+        boolean od = PortalGunItem.isOverdrive(PortalGunItem.heldGun(mc.player));
+        double now = mc.level.getGameTime() + event.getPartialTick();
+        float rk = Math.max(GunState.recoilK(now, od), 0.0F);
+        event.setFOV(event.getFOV() - rk * (od ? 2.2F : 1.2F));
+    }
+
+    private static boolean cameraKickAllowed(Minecraft mc) {
+        return mc.player != null && mc.level != null && mc.screen == null
+                && mc.options.getCameraType().isFirstPerson() && !PortalGunItem.heldGun(mc.player).isEmpty();
     }
 
     /** Dunyadan cikinca eski portal durumu kalmasin (yeni dunyada sunucu yeniden gonderir). */

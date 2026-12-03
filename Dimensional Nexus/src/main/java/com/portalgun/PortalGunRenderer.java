@@ -96,7 +96,6 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         b(1.0F, 11.7F, 6.3F, 1.2F, 11.9F, 9.7F, STEEL),
         b(4.4F, 11.7F, 6.3F, 4.6F, 11.9F, 9.7F, STEEL),
         b(1.2F, 11.7F, 6.3F, 4.4F, 11.8F, 9.7F, SCREEN),   // panel zemini
-        b(4.6F, 11.0F, 7.0F, 12.5F, 11.6F, 9.0F, GRAY),    // ust ray
         b(13.0F, 7.6F, 6.2F, 14.6F, 11.2F, 9.8F, BLACK),   // namlu yuvasi
         b(14.6F, 8.0F, 6.6F, 15.8F, 10.8F, 9.4F, DGRAY),   // namlu kilifi
         b(15.8F, 8.3F, 6.9F, 16.2F, 10.5F, 9.1F, BLACK),   // namlu agzi
@@ -117,14 +116,24 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
 
     private static float[][] buildCenterDetail() {
         java.util.List<float[]> l = new java.util.ArrayList<>();
-        float[] ridgeX = {5.2F, 6.5F, 7.8F, 9.1F, 10.4F, 11.7F};
-        for (float x : ridgeX) {                       // ray disleri
-            l.add(b(x, 11.6F, 7.0F, x + 0.6F, 12.0F, 7.6F, STEEL));
-            l.add(b(x, 11.6F, 8.4F, x + 0.6F, 12.0F, 9.0F, STEEL));
-        }
         float[] grooveY = {4.4F, 5.4F, 6.4F};
         for (float y : grooveY) {                      // kabza girintileri
             l.add(b(5.6F, y, 7.2F, 5.75F, y + 0.3F, 8.8F, BLACK));
+        }
+        return l.toArray(new float[0][]);
+    }
+
+    // ---- Ust kizak (atista geriye kayan grup): ray + ray disleri + ray isik kanali
+    private static final float[] SLIDE_RAIL = b(4.6F, 11.0F, 7.0F, 12.5F, 11.6F, 9.0F, GRAY);
+    private static final float[] SLIDE_GLOW = b(5.0F, 11.62F, 7.8F, 12.5F, 11.7F, 8.2F, -1);
+    private static final float[][] SLIDE_RIDGES = buildRidges();
+
+    private static float[][] buildRidges() {
+        java.util.List<float[]> l = new java.util.ArrayList<>();
+        float[] ridgeX = {5.2F, 6.5F, 7.8F, 9.1F, 10.4F, 11.7F};
+        for (float x : ridgeX) {
+            l.add(b(x, 11.6F, 7.0F, x + 0.6F, 12.0F, 7.6F, STEEL));
+            l.add(b(x, 11.6F, 8.4F, x + 0.6F, 12.0F, 9.0F, STEEL));
         }
         return l.toArray(new float[0][]);
     }
@@ -162,7 +171,6 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
 
     // ---- Isik kanallari (parlayan, cell = enerji rengi; cell -1 => enerji rengi)
     private static final float[][] CENTER_GLOW = {
-        b(5.0F, 11.62F, 7.8F, 12.5F, 11.7F, 8.2F, -1),     // ust ray isik kanali
         b(14.6F, 10.8F, 7.4F, 15.8F, 10.9F, 8.6F, -1),     // namlu kilifi cizgileri
         b(14.6F, 7.9F, 7.4F, 15.8F, 8.0F, 8.6F, -1),
         b(16.2F, 8.8F, 7.4F, 16.35F, 10.0F, 8.6F, LIGHT),  // yayici
@@ -190,8 +198,11 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
                 || ctx == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
         boolean detail = !third; // 3. sahista kucuk detaylar atlanir (performans)
 
-        float fireK = GunState.fireK(now);
-        float rk = GunState.recoilK(now);
+        float fireK = GunState.fireKSmooth(now);
+        float rk = GunState.recoilK(now, od);   // geri tepme (negatif = kisa one asiri salinim)
+        float sk = GunState.slideK(now, od);    // ust kizak
+        float flash = GunState.flashK(now);     // namlu patlamasi
+        float odm = od ? 1.45F : 1.0F;          // Overdrive: daha sert ve genis hareket
         double ang = GunState.ringAngle + GunState.ringSpeed * partial;
         float pulse = 0.5F + 0.5F * Mth.sin((float) (now * 0.2));
         float inten = Mth.clamp(0.60F + 0.10F * pulse + (od ? 0.18F : 0.0F) + fireK * 0.35F, 0.0F, 1.0F);
@@ -212,10 +223,13 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         }
 
         // Geri tepme: namlu hizlica geriye vurur, hafifce yukari kalkar, sonra yumusakca yerine doner
-        if (rk > 0.01F && !inspecting) {
-            ps.translate(-rk * (first ? 1.1F : 0.7F), 0.0F, 0.0F);
+        if (Math.abs(rk) > 0.004F && !inspecting) {
+            // geri vurus + hafif yukari kayma; namlu yukari kalkar; her atista hafif yana sapma (ardisik atislar farkli his verir)
+            float side = GunState.lastFireTick % 2L == 0L ? 1.0F : -1.0F;
+            ps.translate(-rk * odm * (first ? 1.9F : 1.0F), rk * odm * (first ? 0.25F : 0.15F), 0.0F);
             ps.translate(3.5F, 4.0F, 8.0F);
-            ps.mulPose(Axis.ZP.rotationDegrees(rk * (first ? 6.0F : 4.5F)));
+            ps.mulPose(Axis.ZP.rotationDegrees(rk * odm * (first ? 9.0F : 6.0F)));
+            ps.mulPose(Axis.YP.rotationDegrees(rk * odm * (first ? 1.3F : 0.0F) * side));
             ps.translate(-3.5F, -4.0F, -8.0F);
         }
 
@@ -225,6 +239,17 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         for (float[] e : CENTER_SOLID) {
             box(solid, pose, e, 0, false, light, 1F, 1F, 1F, 1F);
         }
+        // Ust kizak: atista hizla geriye kayar, sonra yumusakca yerine doner
+        ps.pushPose();
+        ps.translate(-sk * odm * 1.5F, 0.0F, 0.0F);
+        PoseStack.Pose slidePose = ps.last();
+        box(solid, slidePose, SLIDE_RAIL, 0, false, light, 1F, 1F, 1F, 1F);
+        if (detail) {
+            for (float[] e : SLIDE_RIDGES) {
+                box(solid, slidePose, e, 0, false, light, 1F, 1F, 1F, 1F);
+            }
+        }
+        ps.popPose();
         for (float[] e : SIDE_SOLID) {
             box(solid, pose, e, 0, false, light, 1F, 1F, 1F, 1F);
             box(solid, pose, e, 0, true, light, 1F, 1F, 1F, 1F);
@@ -251,16 +276,23 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         for (float[] e : CENTER_GLOW) {
             box(glow, pose, e, energy, false, full, inten, inten * tg, inten * tb, 1F);
         }
+        ps.pushPose();
+        ps.translate(-sk * odm * 1.5F, 0.0F, 0.0F);
+        box(glow, ps.last(), SLIDE_GLOW, energy, false, full, inten, inten * tg, inten * tb, 1F);
+        ps.popPose();
         for (float[] e : SIDE_GLOW) {
             box(glow, pose, e, energy, false, full, inten, inten * tg, inten * tb, 1F);
             box(glow, pose, e, energy, true, full, inten, inten * tg, inten * tb, 1F);
         }
 
         // Atis aninda namlu ucunda enerji parlamasi
-        if (fireK > 0.02F) {
-            float f = 0.5F + 1.4F * fireK;
+        if (flash > 0.02F) {
+            float f = (0.45F + 1.5F * flash) * (od ? 1.3F : 1.0F);
             box(glow, pose, b(17.2F - f, CY - f, CZ - f, 17.2F + f, CY + f, CZ + f, LIGHT), 0, false, full,
-                    1F, 1F, 1F, 0.75F * fireK);
+                    1F, 1F, 1F, 0.85F * flash);
+            float g2 = f * 1.7F;
+            box(glow, pose, b(17.0F - g2, CY - g2, CZ - g2, 17.0F + g2, CY + g2, CZ + g2, energy), 0, false, full,
+                    inten, inten * tg, inten * tb, 0.28F * flash);
         }
 
         // Overdrive: namlu ucunda surekli nabiz atan pembe enerji
@@ -289,7 +321,7 @@ public class PortalGunRenderer extends BlockEntityWithoutLevelRenderer {
         ps.popPose();
 
         // Hareketli halkalar: atista hafifce genisler
-        float expand = 1.0F + 0.22F * rk;
+        float expand = 1.0F + 0.28F * Math.max(rk, 0.0F) * odm;
         ring(ps, glow, 13.8F, 2.55F * expand, (float) (ang % 360.0), 10, 0.5F, 1.0F, 0.35F, energy, full, inten, tg, tb);
         ring(ps, glow, 15.2F, 2.15F * expand, (float) (-ang * 1.35 % 360.0 + 22.5), 8, 0.5F, 1.1F, 0.3F, energy, full, inten, tg, tb);
         ring(ps, glow, 16.9F, 1.35F * expand, (float) (ang * 2.0 % 360.0), 6, 0.4F, 0.9F, 0.25F, LIGHT, full, inten, tg, tb);

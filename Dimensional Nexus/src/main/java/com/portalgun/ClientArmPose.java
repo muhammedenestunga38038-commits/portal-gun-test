@@ -5,6 +5,7 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 
 /**
  * Nexus Blaster icin iki elle tutus. Kollar gogus hizinda one uzanir: silah yuzu kapatmaz,
@@ -39,11 +40,14 @@ public class ClientArmPose {
         Minecraft mc = Minecraft.getInstance();
         float partial = mc.getFrameTime();
         double now = entity.level().getGameTime() + partial;
+        boolean od = entity instanceof Player p && PortalGunItem.isOverdrive(PortalGunItem.heldGun(p));
         float recoil = GunState.recoilKFor(entity.getId(), now);
         if (entity == mc.player) {
-            recoil = Math.max(recoil, GunState.recoilK(now));
+            float local = GunState.recoilK(now, od);
+            recoil = Math.abs(local) > Math.abs(recoil) ? local : recoil;
         }
-        float lift = recoil * 0.16F; // atista kollar hafifce kalkar, namlu yukselir
+        // atista kollar kalkar, namlu yukselir; sonra sonumlu salinimla yerine oturur (Overdrive'da daha sert)
+        float lift = recoil * 0.2F * (od ? 1.4F : 1.0F);
 
         // Yururken / kosarken yumusak salinim
         double speed = entity.getDeltaMovement().horizontalDistance();

@@ -9,15 +9,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 
 /**
-- Ayri bir pencere degil: sadece fareyi serbest birakir ve silahin ust paneline bakan oyuncunun
-- tiklamalarini yakalar. Dugmeler silahin uzerinde (3D) cizilir, tiklama alanlari PortalGunRenderer'dan gelir.
-- Ekran acikken fare/klavye dunyaya gitmez (ates, blok kirma, etkilesim olmaz).
+ * Ayri bir pencere degil: sadece fareyi serbest birakir ve silahin ust paneline bakan oyuncunun
+ * tiklamalarini yakalar. Dugmeler silahin uzerinde (3D) cizilir, tiklama alanlari PortalGunRenderer'dan gelir.
+ * Ekran acikken fare/klavye dunyaya gitmez (ates, blok kirma, etkilesim olmaz).
  *
-- Kapatma: Esc, panel tusu (tus birakildiktan sonraki basista), envanter tusu veya paneldeki "Ekrani Kapat".
-- Tus basili tutulursa klavye tekrari paneli aninda kapatmaz / ac-kapa dongusu olusturmaz.
+ * Kapatma: Esc, panel tusu (tus birakildiktan sonraki basista), envanter tusu veya paneldeki "Ekrani Kapat".
+ * Tus basili tutulursa klavye tekrari paneli aninda kapatmaz / ac-kapa dongusu olusturmaz.
  *
-- Guvenlik agi: panelin tiklama alanlari hesaplanamazsa uc yedek dugme gosterilir.
-- Shift basili tutulursa sol ustte teshis satiri gorunur.
+ * Guvenlik agi: panelin tiklama alanlari hesaplanamazsa uc yedek dugme gosterilir.
+ * Shift basili tutulursa sol ustte teshis satiri gorunur.
  */
 public class NexusScreen extends Screen {
     private Button overdriveButton;
