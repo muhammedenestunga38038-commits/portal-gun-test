@@ -50,3 +50,6 @@ Kapatma: Esc, panel tusu veya envanter tusu.
 
 PANEL: Durum (HAZIR / SARJ OLUYOR / PORTALLAR AKTIF), mor ve pembe portal durumu, aktif portal sayisi, Overdrive ac/kapat, Portallari kapat ve Ekrani kapat dugmeleri panelin uzerinde.
 Portal durumu sunucudan paketle gelir (portal acilinca / kapaninca / giris yapinca), panel hic tahmin yurutmez. Panel acikken ates, blok kirma ve etkilesim engellenir.
+
+PORTAL GORUNUMU: tek girdap dokusu surekli doner (kare atlamasi yok); 3 katman farkli hiz/yonde doner, ic katmanlar kameraya gore kayar (tunel/derinlik hissi), iki ters donen enerji halkasi + isik halesi. Acilis (iris + parlama), aktif (nabiz) ve kapanis (donus hizlanir, kuculur, 6 tik) ayni egriyi kullanir. Parcaciklar istemcide uretilir (ag trafigi yok).
+Panel: R ekraninda yedek dugmeler kaldirildi, yalnizca silahin ustundeki panel dugmeleri kaldi.

@@ -49,7 +49,7 @@ public final class PortalRegistry {
             return false;
         }
         for (PortalEntity p : set) {
-            if (!p.isRemoved() && p.getColor() == color) {
+            if (!p.isRemoved() && !p.isClosing() && p.getColor() == color) {
                 return true;
             }
         }
@@ -58,6 +58,11 @@ public final class PortalRegistry {
 
     public static int count(UUID owner) {
         return (has(owner, PortalEntity.BLUE) ? 1 : 0) + (has(owner, PortalEntity.ORANGE) ? 1 : 0);
+    }
+
+    /** Portal durumu degisti (ornegin kapanis basladi): sahibine guncel durumu gonder. */
+    public static void refresh(PortalEntity portal) {
+        sync(portal);
     }
 
     /** Oyuncuya portallarinin guncel durumunu gonderir. */

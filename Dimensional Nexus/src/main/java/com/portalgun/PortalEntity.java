@@ -63,6 +63,12 @@ public class PortalEntity extends Entity {
             SynchedEntityData.defineId(PortalEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_BOOST =
             SynchedEntityData.defineId(PortalEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Kapanis animasyonunun basladigi oyun tiki (-1 = kapanmiyor). Istemci animasyonu bunu okur. */
+    private static final EntityDataAccessor<Integer> DATA_CLOSE_START =
+            SynchedEntityData.defineId(PortalEntity.class, EntityDataSerializers.INT);
+
+    /** Kapanis animasyonu suresi (tik). Acilis: ~8 tik (renderer). */
+    public static final int CLOSE_TICKS = 6;
     private static final EntityDataAccessor<Optional<UUID>> DATA_OWNER =
             SynchedEntityData.defineId(PortalEntity.class, EntityDataSerializers.OPTIONAL_UUID);
 
@@ -70,6 +76,7 @@ public class PortalEntity extends Entity {
     private Direction normal = Direction.NORTH;
     private Direction up = Direction.UP;
     private UUID owner = new UUID(0L, 0L);
+    private boolean pendingDiscard = false;
 
     public PortalEntity(EntityType<? extends PortalEntity> type, Level level) {
         super(type, level);
@@ -107,6 +114,30 @@ public class PortalEntity extends Entity {
 
     public boolean isBoosted() {
         return this.entityData.get(DATA_BOOST);
+    }
+
+    public int getCloseStart() {
+        return this.entityData.get(DATA_CLOSE_START);
+    }
+
+    public boolean isClosing() {
+        return getCloseStart() >= 0;
+    }
+
+    /**
+     * Portali aninda silmek yerine kapanis animasyonuna sokar (CLOSE_TICKS sonra silinir).
+     * Kapanirken isinlanma olmaz, kayitta "kapali" sayilir ve panel durumu hemen guncellenir.
+     */
+    public void beginClose() {
+        if (level().isClientSide || isClosing()) {
+            return;
+        }
+        ServerLevel sl = (ServerLevel) level();
+        this.entityData.set(DATA_CLOSE_START, (int) sl.getGameTime());
+        Vec3 c = getBoundingBox().getCenter();
+        sl.sendParticles(ParticleTypes.REVERSE_PORTAL, c.x, c.y, c.z, 24, 0.3, 0.7, 0.3, 0.12);
+        play(sl, c.x, c.y, c.z, ModSounds.OVERDRIVE_OFF.get(), 0.45F, 1.6F);
+        PortalRegistry.refresh(this);
     }
 
     public UUID getSyncedOwner() {
@@ -198,7 +229,18 @@ public class PortalEntity extends Entity {
                 level.sendParticles(ParticleTypes.REVERSE_PORTAL, fp.x, fp.y, fp.z, overdrive ? 50 : 30, 0.35, 0.7, 0.35, 0.08);
                 level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OBSIDIAN.defaultBlockState()),
                         fp.x, fp.y, fp.z, overdrive ? 24 : 14, 0.3, 0.6, 0.3, 0.12);
-                play(level, center.x, center.y, center.z, ModSounds.PORTAL_OPEN.get(), 0.9F, color == BLUE ? 1.0F : 0.85F);
+                // Acilis halkasi: portal kenarindan disa dogru kivilcim demeti (acilis animasyonuyla ayni anda)
+            Vec3 uv = vec(u);
+            Vec3 rv = vec(n).cross(uv);
+            int ringN = overdrive ? 28 : 18;
+            for (int k = 0; k < ringN; k++) {
+                double ang = Math.PI * 2.0 * k / ringN;
+                Vec3 edge = rv.scale(Math.cos(ang) * 0.5).add(uv.scale(Math.sin(ang)));
+                Vec3 pp = center.add(edge);
+                Vec3 v = edge.normalize().scale(0.6).add(vec(n).scale(0.5)).normalize();
+                level.sendParticles(ParticleTypes.END_ROD, pp.x, pp.y, pp.z, 0, v.x, v.y, v.z, 0.12);
+            }
+            play(level, center.x, center.y, center.z, ModSounds.PORTAL_OPEN.get(), 0.9F, color == BLUE ? 1.0F : 0.85F);
                 return PlaceResult.OK;
             }
         }
@@ -213,10 +255,10 @@ public class PortalEntity extends Entity {
             List<? extends PortalEntity> mine = l.getEntities(EntityTypeTest.forClass(PortalEntity.class),
                     q -> q.owner.equals(owner));
             for (PortalEntity p : mine) {
-                Vec3 c = p.getBoundingBox().getCenter();
-                l.sendParticles(ParticleTypes.REVERSE_PORTAL, c.x, c.y, c.z, 20, 0.3, 0.6, 0.3, 0.1);
-                p.discard();
-                count++;
+                if (!p.isClosing()) {
+                    p.beginClose();
+                    count++;
+                }
             }
         }
         return count;
@@ -267,7 +309,7 @@ public class PortalEntity extends Entity {
             List<? extends PortalEntity> old = l.getEntities(EntityTypeTest.forClass(PortalEntity.class),
                     q -> q.owner.equals(owner) && q.color == color);
             for (PortalEntity p : old) {
-                p.discard();
+                p.beginClose();
             }
         }
     }
@@ -295,17 +337,26 @@ public class PortalEntity extends Entity {
     @Override
     public void tick() {
         if (level().isClientSide) {
+            this.tickCount++; // acilis animasyonu yasi (super.tick() cagrilmadigi icin elle)
+            clientParticles();
             return;
         }
         ServerLevel sl = (ServerLevel) level();
         long time = sl.getGameTime();
 
-        if (time % 10 == 0 && !stillValid(sl)) {
+        if (pendingDiscard) {
             discard();
             return;
         }
-        if (time % 4 == 0) {
-            drawParticles(sl);
+        if (isClosing()) {
+            if (time - getCloseStart() >= CLOSE_TICKS) {
+                discard();
+            }
+            return; // kapanirken isinlanma yok
+        }
+        if (time % 10 == 0 && !stillValid(sl)) {
+            beginClose();
+            return;
         }
 
         List<Entity> nearby = sl.getEntities(this, getBoundingBox().inflate(2.0),
@@ -359,7 +410,7 @@ public class PortalEntity extends Entity {
 
     private PortalEntity findPartner(ServerLevel sl) {
         List<? extends PortalEntity> list = sl.getEntities(EntityTypeTest.forClass(PortalEntity.class),
-                p -> p != this && p.isAlive() && p.owner.equals(owner) && p.color != color);
+                p -> p != this && p.isAlive() && !p.isClosing() && p.owner.equals(owner) && p.color != color);
         return list.isEmpty() ? null : list.get(0);
     }
 
@@ -424,19 +475,55 @@ public class PortalEntity extends Entity {
         return true;
     }
 
-    private void drawParticles(ServerLevel sl) {
-        Vec3 c = getBoundingBox().getCenter();
-        Vec3 u = vec(up);
-        Vec3 r = vec(normal).cross(u);
-        DustParticleOptions dust = color == BLUE ? BLUE_DUST : ORANGE_DUST;
-        boolean boosted = isBoosted();
-        int count = boosted ? 8 : 4;
-        for (int i = 0; i < count; i++) {
-            double a = random.nextDouble() * Math.PI * 2.0;
-            Vec3 p = c.add(r.scale(0.5 * Math.cos(a))).add(u.scale(Math.sin(a)));
-            sl.sendParticles(dust, p.x, p.y, p.z, 1, 0.05, 0.05, 0.05, 0.0);
+    /**
+     * Istemci tarafi parcaciklar (ag trafigi yok): kenarda donen iki enerji izi, merkeze akan girdap parcaciklari.
+     * Acilista/kapanista yogunluk artar; Overdrive'da daha yogun ve kivilcimli. Yalnizca yakindaki oyuncu varsa.
+     */
+    private void clientParticles() {
+        if (level().getNearestPlayer(this, 40.0D) == null) {
+            return;
         }
-        sl.sendParticles(ParticleTypes.PORTAL, c.x, c.y, c.z, boosted ? 5 : 2, 0.3, 0.6, 0.3, 0.15);
+        boolean boost = isBoosted();
+        boolean closing = isClosing();
+        float age = this.tickCount;
+        boolean opening = age < 8.0F;
+
+        Vec3 c = getBoundingBox().getCenter();
+        Vec3 n = vec(getNormal());
+        Vec3 u = vec(getUp());
+        Vec3 r = n.cross(u);
+        boolean violet = getColor() == BLUE;
+        DustParticleOptions dust = violet ? BLUE_DUST : ORANGE_DUST;
+        double dir = violet ? 1.0 : -1.0;
+
+        // kenarda donen enerji izleri (portalin dondugu yonle tutarli)
+        int orbit = boost ? 3 : 2;
+        for (int i = 0; i < orbit; i++) {
+            double a = age * 0.42 * dir + i * (Math.PI * 2.0 / orbit);
+            Vec3 p = c.add(r.scale(0.53 * Math.cos(a))).add(u.scale(1.03 * Math.sin(a))).add(n.scale(0.03));
+            level().addParticle(dust, p.x, p.y, p.z, 0.0, 0.0, 0.0);
+        }
+
+        // merkeze akan girdap parcaciklari
+        int stream = (opening || closing) ? 3 : (boost ? 2 : 1);
+        if (random.nextInt(boost || opening || closing ? 1 : 2) == 0) {
+            for (int i = 0; i < stream; i++) {
+                double a = random.nextDouble() * Math.PI * 2.0;
+                double rad = 0.9 + random.nextDouble() * 0.3;
+                Vec3 p = c.add(r.scale(0.5 * rad * Math.cos(a))).add(u.scale(rad * Math.sin(a)))
+                        .add(n.scale(0.15 + random.nextDouble() * 0.25));
+                Vec3 v = c.add(n.scale(0.04)).subtract(p);
+                level().addParticle(ParticleTypes.PORTAL, p.x, p.y, p.z, v.x, v.y, v.z);
+            }
+        }
+
+        // Overdrive: portal yuzeyinden disari firlayan kivilcimlar
+        if (boost && this.tickCount % 3 == 0) {
+            double a = random.nextDouble() * Math.PI * 2.0;
+            Vec3 p = c.add(r.scale(0.4 * Math.cos(a))).add(u.scale(0.85 * Math.sin(a)));
+            Vec3 v = n.scale(0.07 + random.nextDouble() * 0.05);
+            level().addParticle(ParticleTypes.END_ROD, p.x, p.y, p.z, v.x, v.y, v.z);
+        }
     }
 
     // ---------------------------------------------------------------- sunucu kaydi (panel senkronu)
@@ -483,6 +570,7 @@ public class PortalEntity extends Entity {
         this.entityData.define(DATA_NORMAL, Direction.NORTH.get3DDataValue());
         this.entityData.define(DATA_UP, Direction.UP.get3DDataValue());
         this.entityData.define(DATA_BOOST, false);
+        this.entityData.define(DATA_CLOSE_START, -1);
         this.entityData.define(DATA_OWNER, Optional.empty());
     }
 
@@ -498,6 +586,7 @@ public class PortalEntity extends Entity {
         this.entityData.set(DATA_NORMAL, normal.get3DDataValue());
         this.entityData.set(DATA_UP, up.get3DDataValue());
         this.entityData.set(DATA_BOOST, tag.getBoolean("Boost"));
+        pendingDiscard = tag.getBoolean("Closing"); // kapanirken kaydedilmis portal geri gelmesin
         this.entityData.set(DATA_OWNER, Optional.of(owner));
     }
 
@@ -508,6 +597,7 @@ public class PortalEntity extends Entity {
         tag.putInt("Up", up.get3DDataValue());
         tag.putUUID("Owner", owner);
         tag.putBoolean("Boost", isBoosted());
+        tag.putBoolean("Closing", isClosing());
     }
 
     @Override
