@@ -27,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public class PortalRenderer extends EntityRenderer<PortalEntity> {
     private static final float OPEN_TICKS = 8.0F;
-    private static final float QUAD_EXTENT = 1.4F; // shader koordinat uzayinda yari kenar (elips kenari = 1)
+    private static final float QUAD_EXTENT = 1.25F; // shader koordinat uzayinda yari kenar (elips kenari = 1)
 
     public PortalRenderer(EntityRendererProvider.Context context) {
         super(context);

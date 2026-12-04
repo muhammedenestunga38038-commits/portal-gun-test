@@ -115,7 +115,7 @@ void main() {
     float ra = atan(p.y, p.x + 0.00001) + t * 0.8 * dirSign;
     float rimFlow = 0.55 + 0.45 * fbm(vec2(cos(ra), sin(ra)) * 3.0 + vec2(t * 1.2, seed * 7.0));
     float rim = exp(-sq(ringD / 0.035)) * rimFlow * (1.4 + 0.5 * boost);
-    float outer = ringD > 0.0 ? exp(-ringD * 6.5) * (1.0 - smoothstep(1.10, 1.42, rp)) : 0.0;
+    float outer = ringD > 0.0 ? exp(-ringD * 8.0) * (1.0 - smoothstep(0.98, 1.22, rp)) : 0.0;
     float innerGlow = ringD < 0.0 ? exp(ringD * 9.0) : 0.0;
     col += cMid * innerGlow * 0.5;
 
