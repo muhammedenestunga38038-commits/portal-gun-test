@@ -47,5 +47,17 @@
   "screen.portalgun.violet_short": "Violet",
   "screen.portalgun.pink_short": "Pink",
   "screen.portalgun.count": "Active portals: %s/2",
-  "message.portalgun.portals_active": "Active portals: %s/2"
+  "message.portalgun.portals_active": "Active portals: %s/2",
+  "item.portalgun.nexus_sword": "Nexus Sword",
+  "entity.portalgun.nexus_wave": "Nexus Wave",
+  "tooltip.portalgun.sword.lore": "Cut through the fabric of dimensions...",
+  "tooltip.portalgun.sword.special": "Right click: Nexus Wave (cooldown: %s s)",
+  "tooltip.portalgun.sword.damage": "Wave damage: %s hearts",
+  "subtitles.portalgun.nexus_swing": "Nexus Sword swings",
+  "subtitles.portalgun.nexus_hit": "Nexus Sword strikes",
+  "subtitles.portalgun.nexus_cast": "Nexus Sword charges",
+  "subtitles.portalgun.nexus_wave": "Nexus Wave surges",
+  "subtitles.portalgun.nexus_hum": "Crystal hums",
+  "advancements.portalgun.sword.title": "Dimensional Edge",
+  "advancements.portalgun.sword.description": "Craft a Nexus Sword"
 }

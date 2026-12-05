@@ -18,6 +18,7 @@ public class ClientSetup {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(PortalGunMod.PORTAL.get(), PortalRenderer::new);
+        event.registerEntityRenderer(PortalGunMod.NEXUS_WAVE.get(), NexusWaveRenderer::new);
     }
 
     /** Portal girdabi shader'i. Yuklenemezse (eski GPU, shader hatasi) oyun cokmez; portal dokulu goruntuye duser. */

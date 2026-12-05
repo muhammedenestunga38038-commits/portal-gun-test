@@ -47,5 +47,17 @@
   "screen.portalgun.violet_short": "Mor",
   "screen.portalgun.pink_short": "Pembe",
   "screen.portalgun.count": "Aktif portal: %s/2",
-  "message.portalgun.portals_active": "Aktif portal: %s/2"
+  "message.portalgun.portals_active": "Aktif portal: %s/2",
+  "item.portalgun.nexus_sword": "Nexus Sword",
+  "entity.portalgun.nexus_wave": "Nexus Dalgası",
+  "tooltip.portalgun.sword.lore": "Boyutların dokusunu yar...",
+  "tooltip.portalgun.sword.special": "Sağ tık: Nexus Dalgası (bekleme: %s sn)",
+  "tooltip.portalgun.sword.damage": "Dalga hasarı: %s kalp",
+  "subtitles.portalgun.nexus_swing": "Nexus Sword savrulur",
+  "subtitles.portalgun.nexus_hit": "Nexus Sword vurur",
+  "subtitles.portalgun.nexus_cast": "Nexus Sword enerji toplar",
+  "subtitles.portalgun.nexus_wave": "Nexus Dalgası ilerler",
+  "subtitles.portalgun.nexus_hum": "Kristal titreşir",
+  "advancements.portalgun.sword.title": "Boyutsal Kenar",
+  "advancements.portalgun.sword.description": "Bir Nexus Sword üret"
 }

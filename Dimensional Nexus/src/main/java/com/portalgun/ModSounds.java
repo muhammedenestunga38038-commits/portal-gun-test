@@ -19,6 +19,13 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> OVERDRIVE_OFF = reg("overdrive_off");
     public static final RegistryObject<SoundEvent> FAIL = reg("fail");
 
+    // Nexus Sword
+    public static final RegistryObject<SoundEvent> NEXUS_SWING = reg("nexus_swing");
+    public static final RegistryObject<SoundEvent> NEXUS_HIT = reg("nexus_hit");
+    public static final RegistryObject<SoundEvent> NEXUS_CAST = reg("nexus_cast");
+    public static final RegistryObject<SoundEvent> NEXUS_WAVE = reg("nexus_wave");
+    public static final RegistryObject<SoundEvent> NEXUS_HUM = reg("nexus_hum");
+
     private static RegistryObject<SoundEvent> reg(String name) {
         return SOUNDS.register(name,
                 () -> SoundEvent.createVariableRangeEvent(new ResourceLocation(PortalGunMod.MODID, name)));

@@ -1,0 +1,28 @@
+{
+  "parent": "portalgun:root",
+  "display": {
+    "icon": {
+      "item": "portalgun:nexus_sword"
+    },
+    "title": {
+      "translate": "advancements.portalgun.sword.title"
+    },
+    "description": {
+      "translate": "advancements.portalgun.sword.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "crafted": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "crafted"
+    ]
+  ]
+}

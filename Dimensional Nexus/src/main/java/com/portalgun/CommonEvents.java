@@ -41,13 +41,15 @@ public class CommonEvents {
     /** Silah uretilince (crafting) "Nexus Online" basarimini verir. */
     @SubscribeEvent
     public static void onCrafted(PlayerEvent.ItemCraftedEvent event) {
-        if (!(event.getCrafting().getItem() instanceof PortalGunItem)
+        boolean gun = event.getCrafting().getItem() instanceof PortalGunItem;
+        boolean sword = event.getCrafting().getItem() instanceof NexusSwordItem;
+        if ((!gun && !sword)
                 || !(event.getEntity() instanceof ServerPlayer player)
                 || player.getServer() == null) {
             return;
         }
         Advancement adv = player.getServer().getAdvancements()
-                .getAdvancement(new ResourceLocation(PortalGunMod.MODID, "craft_nexus_blaster"));
+                .getAdvancement(new ResourceLocation(PortalGunMod.MODID, gun ? "craft_nexus_blaster" : "craft_nexus_sword"));
         if (adv != null) {
             player.getAdvancements().award(adv, "crafted");
         }

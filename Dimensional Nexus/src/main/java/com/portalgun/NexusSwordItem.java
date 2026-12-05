@@ -1,0 +1,109 @@
+package com.portalgun;
+
+import java.util.List;
+import java.util.function.Consumer;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.client.extensions.common.IClientItemExtensions;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Nexus Sword: efsanevi boyutsal kilic.
+ * - Sol tik: normal saldiri (mor isik izi + vurus efektleri + sesler)
+ * - Sag tik: Nexus Dalgasi (sunucuda islenen enerji dalgasi, bekleme suresi var)
+ */
+public class NexusSwordItem extends SwordItem {
+    public NexusSwordItem(Properties properties) {
+        super(NexusTier.INSTANCE, 3, -2.2F, properties);
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (player.getCooldowns().isOnCooldown(this)) {
+            return InteractionResultHolder.fail(stack);
+        }
+        if (level instanceof ServerLevel serverLevel) {
+            // Sunucu yetkili: dalga, hasar ve bekleme suresi yalnizca burada islenir
+            NexusWaveEntity.cast(serverLevel, player);
+            player.getCooldowns().addCooldown(this, NexusConfig.waveCooldownTicks());
+            stack.hurtAndBreak(2, player, p -> p.broadcastBreakEvent(hand));
+            player.swing(hand, true);
+        } else {
+            SwordState.cast(level.getGameTime()); // sadece animasyon
+        }
+        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+    }
+
+    /** Savurma: istemcide mor isik izi, sunucuda savurma sesi. (Baskalarinin savurusu da burada tetiklenir.) */
+    @Override
+    public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
+        Level level = entity.level();
+        if (level.isClientSide) {
+            NexusFx.swingTrail(entity);
+        } else {
+            level.playSound(null, entity.getX(), entity.getY(), entity.getZ(), ModSounds.NEXUS_SWING.get(),
+                    SoundSource.PLAYERS, 0.8F, 0.92F + level.random.nextFloat() * 0.16F);
+        }
+        return false;
+    }
+
+    /** Vurus: ozel parcacik ve ses (sunucu). */
+    @Override
+    public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+        boolean result = super.hurtEnemy(stack, target, attacker);
+        if (target.level() instanceof ServerLevel sl) {
+            double y = target.getY() + target.getBbHeight() * 0.55;
+            sl.sendParticles(NexusFx.PURPLE, target.getX(), y, target.getZ(), 10, 0.3, 0.3, 0.3, 0.05);
+            sl.sendParticles(ParticleTypes.END_ROD, target.getX(), y, target.getZ(), 6, 0.25, 0.25, 0.25, 0.08);
+            sl.sendParticles(ParticleTypes.REVERSE_PORTAL, target.getX(), y, target.getZ(), 8, 0.2, 0.3, 0.2, 0.15);
+            sl.playSound(null, target.getX(), target.getY(), target.getZ(), ModSounds.NEXUS_HIT.get(),
+                    SoundSource.PLAYERS, 0.9F, 0.95F + sl.random.nextFloat() * 0.1F);
+        }
+        return result;
+    }
+
+    /** Yerdeyken: parlayan kıvılcimlar (istemci). Donme/parlama modelde ve esya varliginin kendi donusunde. */
+    @Override
+    public boolean onEntityItemUpdate(ItemStack stack, ItemEntity entity) {
+        Level level = entity.level();
+        if (level.isClientSide && level.random.nextInt(4) == 0) {
+            level.addParticle(NexusFx.NEON, entity.getX() + (level.random.nextDouble() - 0.5) * 0.5,
+                    entity.getY() + 0.25 + level.random.nextDouble() * 0.4,
+                    entity.getZ() + (level.random.nextDouble() - 0.5) * 0.5, 0.0, 0.025, 0.0);
+        }
+        return false;
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+        tooltip.add(Component.translatable("tooltip.portalgun.sword.lore").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        tooltip.add(Component.translatable("tooltip.portalgun.sword.special",
+                NexusConfig.waveCooldownTicks() / 20).withStyle(ChatFormatting.LIGHT_PURPLE));
+        tooltip.add(Component.translatable("tooltip.portalgun.sword.damage",
+                String.format("%.1f", NexusConfig.waveDamage() / 2.0)).withStyle(ChatFormatting.DARK_PURPLE));
+    }
+
+    @Override
+    public void initializeClient(Consumer<IClientItemExtensions> consumer) {
+        consumer.accept(new IClientItemExtensions() {
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                return NexusSwordRenderer.getInstance();
+            }
+        });
+    }
+}

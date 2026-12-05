@@ -55,3 +55,12 @@ PORTAL GORUNUMU: tek girdap dokusu surekli doner (kare atlamasi yok); 3 katman f
 Panel: R ekraninda yedek dugmeler kaldirildi, yalnizca silahin ustundeki panel dugmeleri kaldi.
 
 PORTAL (v3): kendi shader'imiz (shaders/core/portal_vortex.*) ile tamamen prosedurel girdap: iki derinlik katmani + paralaks, kara delik ve akrasyon halkasi, akan enerji damarlari, yildizlar, akan enerji halkasi, isik halesi; acilis/aktif/kapanis ayni egride. Shader yuklenemezse (logda "Portal girdabi shader'i yuklenemedi" yazar) eski dokulu portal otomatik devreye girer.
+
+NEXUS SWORD (v4)
+  Tarif: 4 ametist kuresi + ender incisi + netherite kulcesi + aglayan obsidyen (AEA / ANA / _O_) -> Nexus Sword
+  Sol tik: normal saldiri (mor isik izi, vurus parcaciklari ve sesi)
+  Sag tik: Nexus Dalgasi (ileri giden mor hilal, sunucuda hasar verir, bekleme suresi var)
+  Ayarlar: config/dimensional-nexus-common.toml  (waveDamage, waveCooldownTicks, waveRange, waveWidth, waveKnockback)
+  Yakin dovus hasari/dayaniklilik: src/main/java/com/portalgun/NexusTier.java
+  Model: PortalGunRenderer gibi kodla cizilen 3D model (NexusSwordRenderer.java); Blockbench dosyasi yok.
+  Sesler: assets/portalgun/sounds/nexus_*.ogg (sentezlenmis, ozel)

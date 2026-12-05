@@ -11,7 +11,9 @@ import net.minecraft.world.item.Rarity;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.DeferredRegister;
@@ -31,6 +33,18 @@ public class PortalGunMod {
 
     public static final RegistryObject<Item> PORTAL_GUN = ITEMS.register("portal_gun",
             () -> new PortalGunItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+
+    public static final RegistryObject<Item> NEXUS_SWORD = ITEMS.register("nexus_sword",
+            () -> new NexusSwordItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant()));
+
+    public static final RegistryObject<EntityType<NexusWaveEntity>> NEXUS_WAVE = ENTITIES.register("nexus_wave",
+            () -> EntityType.Builder.<NexusWaveEntity>of(NexusWaveEntity::new, MobCategory.MISC)
+                    .sized(2.0F, 0.6F)
+                    .clientTrackingRange(10)
+                    .updateInterval(3)
+                    .fireImmune()
+                    .noSummon()
+                    .build("nexus_wave"));
 
     public static final RegistryObject<EntityType<PortalEntity>> PORTAL = ENTITIES.register("portal",
             () -> EntityType.Builder.<PortalEntity>of(PortalEntity::new, MobCategory.MISC)
@@ -59,6 +73,7 @@ public class PortalGunMod {
 
     public PortalGunMod() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, NexusConfig.SPEC, "dimensional-nexus-common.toml");
         // Kol pozu enum'u, oyuncu modeli ilk kez cizilmeden ONCE olusturulmali (cokme duzeltmesi)
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> ClientArmPose::init);
         ITEMS.register(bus);

@@ -132,6 +132,22 @@ public class ClientEvents {
         event.setFOV(event.getFOV() - rk * (od ? 2.2F : 1.2F));
     }
 
+    /** Nexus Sword ozel saldirisi: savrulma aninda kisa kamera tepmesi (yalnizca goruntu). */
+    @SubscribeEvent
+    public static void onSwordCamera(ViewportEvent.ComputeCameraAngles event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || mc.screen != null || !mc.options.getCameraType().isFirstPerson()
+                || !(mc.player.getMainHandItem().getItem() instanceof NexusSwordItem)) {
+            return;
+        }
+        double now = mc.level.getGameTime() + event.getPartialTick();
+        float k = SwordState.slashK(now);
+        if (k > 0.0F) {
+            event.setPitch(event.getPitch() + k * 1.4F);
+            event.setRoll(event.getRoll() - k * 0.8F);
+        }
+    }
+
     private static boolean cameraKickAllowed(Minecraft mc) {
         return mc.player != null && mc.level != null && mc.screen == null
                 && mc.options.getCameraType().isFirstPerson() && !PortalGunItem.heldGun(mc.player).isEmpty();
@@ -169,6 +185,14 @@ public class ClientEvents {
         double target = (overdrive ? 24.0 : 5.0) + GunState.fireK(now) * 45.0;
         GunState.ringSpeed += (target - GunState.ringSpeed) * 0.25;
         GunState.ringAngle += GunState.ringSpeed;
+
+        // Nexus Sword: halka hizi (ozel saldirida hizlanir) ve elde hafif kristal titresimi
+        double swordTarget = 4.0 + SwordState.flareTick(now) * 30.0;
+        SwordState.ringSpeed += (swordTarget - SwordState.ringSpeed) * 0.2;
+        SwordState.ringAngle += SwordState.ringSpeed;
+        if (mc.player.getMainHandItem().getItem() instanceof NexusSwordItem && now % 160 == 0) {
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.NEXUS_HUM.get(), 1.0F, 0.16F));
+        }
 
         // Overdrive acikken hafif enerji nabzi sesi
         if (overdrive && now % 70 == 0) {
