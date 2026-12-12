@@ -115,5 +115,32 @@
         "volume": 0.5
       }
     ]
+  },
+  "nexus_slash_charge": {
+    "subtitle": "subtitles.portalgun.nexus_slash_charge",
+    "sounds": [
+      {
+        "name": "portalgun:nexus_slash_charge",
+        "volume": 0.8
+      }
+    ]
+  },
+  "nexus_slash_cast": {
+    "subtitle": "subtitles.portalgun.nexus_slash_cast",
+    "sounds": [
+      {
+        "name": "portalgun:nexus_slash_cast",
+        "volume": 1.0
+      }
+    ]
+  },
+  "nexus_slash_impact": {
+    "subtitle": "subtitles.portalgun.nexus_slash_impact",
+    "sounds": [
+      {
+        "name": "portalgun:nexus_slash_impact",
+        "volume": 1.0
+      }
+    ]
   }
 }

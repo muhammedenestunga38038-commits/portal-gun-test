@@ -46,6 +46,15 @@ public class PortalGunMod {
                     .noSummon()
                     .build("nexus_wave"));
 
+    public static final RegistryObject<EntityType<NexusSlashEntity>> NEXUS_SLASH = ENTITIES.register("nexus_slash",
+            () -> EntityType.Builder.<NexusSlashEntity>of(NexusSlashEntity::new, MobCategory.MISC)
+                    .sized(2.5F, 0.8F)
+                    .clientTrackingRange(12)
+                    .updateInterval(3)
+                    .fireImmune()
+                    .noSummon()
+                    .build("nexus_slash"));
+
     public static final RegistryObject<EntityType<PortalEntity>> PORTAL = ENTITIES.register("portal",
             () -> EntityType.Builder.<PortalEntity>of(PortalEntity::new, MobCategory.MISC)
                     .sized(0.1F, 0.1F)
@@ -76,6 +85,7 @@ public class PortalGunMod {
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, NexusConfig.SPEC, "dimensional-nexus-common.toml");
         // Kol pozu enum'u, oyuncu modeli ilk kez cizilmeden ONCE olusturulmali (cokme duzeltmesi)
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> ClientArmPose::init);
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> ClientSwordPose::init);
         ITEMS.register(bus);
         ENTITIES.register(bus);
         ModSounds.SOUNDS.register(bus);

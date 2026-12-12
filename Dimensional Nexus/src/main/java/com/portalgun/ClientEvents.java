@@ -9,8 +9,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.client.event.ViewportEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -146,6 +149,40 @@ public class ClientEvents {
             event.setPitch(event.getPitch() + k * 1.4F);
             event.setRoll(event.getRoll() - k * 0.8F);
         }
+        float zk = SwordState.zKick(now); // Nexus Slash savurmasi: daha guclu ama kisa tepme
+        if (zk > 0.0F) {
+            event.setPitch(event.getPitch() + zk * 2.2F);
+            event.setRoll(event.getRoll() - zk * 1.2F);
+        }
+    }
+
+    /** Yetenek tusuna basildi. 0 = Z (calisir), 1-3 = C/X/V (henuz kullanilamaz). */
+    private static void useAbility(Minecraft mc, int slot, long now) {
+        if (slot != NexusAbilities.SLOT_Z) {
+            mc.player.displayClientMessage(Component.translatable("message.portalgun.ability_locked"), true);
+            return;
+        }
+        double rem = HudState.remaining(slot, now);
+        if (rem > 0.0) {
+            mc.player.displayClientMessage(Component.translatable("message.portalgun.ability_cooldown",
+                    Component.translatable("ability.portalgun.z.name"), String.format("%.1f", rem / 20.0)), true);
+            return;
+        }
+        ModNetwork.CHANNEL.sendToServer(new UseAbilityPacket(slot));
+    }
+
+    /** Nexus Sword HUD'u acikken vanilla can / zirh / aclik ve efekt simgelerini gizle (cift gosterim olmasin). */
+    @SubscribeEvent
+    public static void onOverlayPre(RenderGuiOverlayEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !NexusHud.holdingSword(mc.player)) {
+            return;
+        }
+        net.minecraft.resources.ResourceLocation id = event.getOverlay().id();
+        if (id.equals(VanillaGuiOverlay.PLAYER_HEALTH.id()) || id.equals(VanillaGuiOverlay.ARMOR_LEVEL.id())
+                || id.equals(VanillaGuiOverlay.FOOD_LEVEL.id()) || id.equals(VanillaGuiOverlay.POTION_ICONS.id())) {
+            event.setCanceled(true);
+        }
     }
 
     private static boolean cameraKickAllowed(Minecraft mc) {
@@ -162,6 +199,7 @@ public class ClientEvents {
         GunState.screenAnimPrev = 0.0F;
         GunState.hover = -1;
         GunState.invalidateRects();
+        HudState.reset();
         openArmed = true;
     }
 
@@ -187,7 +225,7 @@ public class ClientEvents {
         GunState.ringAngle += GunState.ringSpeed;
 
         // Nexus Sword: halka hizi (ozel saldirida hizlanir) ve elde hafif kristal titresimi
-        double swordTarget = 4.0 + SwordState.flareTick(now) * 30.0;
+        double swordTarget = 4.0 + SwordState.flareTick(now) * 30.0 + SwordState.zFlareTick(now) * 40.0;
         SwordState.ringSpeed += (swordTarget - SwordState.ringSpeed) * 0.2;
         SwordState.ringAngle += SwordState.ringSpeed;
         if (mc.player.getMainHandItem().getItem() instanceof NexusSwordItem && now % 160 == 0) {
@@ -216,6 +254,15 @@ public class ClientEvents {
         while (KeyBindings.CLOSE_PORTALS.consumeClick()) {
             ModNetwork.CHANNEL.sendToServer(new ClosePortalsPacket());
         }
+        // Nexus Sword yetenek tuslari (Z, C, X, V): karar sunucuda; burada yalnizca istek ve hizli bildirim
+        boolean swordInHand = mc.player.getMainHandItem().getItem() instanceof NexusSwordItem;
+        for (int i = 0; i < KeyBindings.ABILITIES.length; i++) {
+            while (KeyBindings.ABILITIES[i].consumeClick()) {
+                if (swordInHand && mc.screen == null) {
+                    useAbility(mc, i, now);
+                }
+            }
+        }
 
         // Paneli ac: tus once birakilmis olmali ve silah tik basinda zaten elde olmali
         if (!physicallyDown(mc, KeyBindings.OPEN_DISPLAY)) {
@@ -230,6 +277,7 @@ public class ClientEvents {
 
         if (now % 200 == 0) {
             GunState.prune(now);
+            SwordState.pruneAbilities(now);
         }
     }
 }

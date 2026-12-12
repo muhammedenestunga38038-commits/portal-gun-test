@@ -49,11 +49,36 @@ public class NexusWaveRenderer extends EntityRenderer<NexusWaveEntity> {
         double hw = NexusConfig.waveWidth() * 0.5 * (0.7 + 0.05 * age);
         double hd = hw * 0.5; // dokunun en/boy orani 2:1
         PoseStack.Pose pose = ps.last();
+        if (PortalRenderTypes.slashAvailable()) {
+            // Anime tarzi enerji kesigi (hasar/carpisma mantigi degismedi; yalnizca gorunum)
+            VertexConsumer sv = buffer.getBuffer(PortalRenderTypes.slash());
+            float seed = ((entity.getId() * 41) % 100) / 100.0F;
+            float[][] sl = {{0.0F, 1.0F, 0.8F}, {0.14F, 0.84F, 0.5F}};
+            for (float[] l : sl) {
+                float b = Mth.clamp(l[2] / 1.5F, 0.0F, 1.0F);
+                double w = hw * l[1];
+                double d = hd * l[1];
+                shaderCorner(sv, pose, right, fwd, -w, d, l[0], 0.0F, 0.0F, alpha, b, seed);
+                shaderCorner(sv, pose, right, fwd, w, d, l[0], 1.0F, 0.0F, alpha, b, seed);
+                shaderCorner(sv, pose, right, fwd, w, -d, l[0], 1.0F, 1.0F, alpha, b, seed);
+                shaderCorner(sv, pose, right, fwd, -w, -d, l[0], 0.0F, 1.0F, alpha, b, seed);
+            }
+            return;
+        }
         VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucentEmissive(TEX));
         float[][] layers = {{-0.10F, 1.06F, 0.45F}, {0.0F, 1.0F, 0.95F}, {0.10F, 0.94F, 0.5F}};
         for (float[] l : layers) {
             quad(vc, pose, right, fwd, hw * l[1], hd * l[1], l[0], alpha * l[2]);
         }
+    }
+
+    private static void shaderCorner(VertexConsumer vc, PoseStack.Pose pose, Vec3 right, Vec3 fwd, double a, double f,
+                                     float y, float u, float v, float visible, float power, float seed) {
+        Vec3 p = right.scale(a).add(fwd.scale(f));
+        vc.vertex(pose.pose(), (float) p.x, (float) p.y + y, (float) p.z)
+                .color(0.0F, visible, power, seed) // R = 0: Nexus Dalgasi turu
+                .uv(u, v)
+                .endVertex();
     }
 
     /** u: soldan saga (right), v: 0 = on, 1 = arka. */

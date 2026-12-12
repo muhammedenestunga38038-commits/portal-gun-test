@@ -5,7 +5,7 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public class ModNetwork {
-    private static final String PROTOCOL = "4";
+    private static final String PROTOCOL = "5";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(PortalGunMod.MODID, "main"),
@@ -22,5 +22,11 @@ public class ModNetwork {
                 FireEffectPacket::encode, FireEffectPacket::decode, FireEffectPacket::handle);
         CHANNEL.registerMessage(4, PortalStatePacket.class,
                 PortalStatePacket::encode, PortalStatePacket::decode, PortalStatePacket::handle);
+        CHANNEL.registerMessage(5, UseAbilityPacket.class,
+                UseAbilityPacket::encode, UseAbilityPacket::decode, UseAbilityPacket::handle);
+        CHANNEL.registerMessage(6, AbilityStartPacket.class,
+                AbilityStartPacket::encode, AbilityStartPacket::decode, AbilityStartPacket::handle);
+        CHANNEL.registerMessage(7, AbilityCooldownPacket.class,
+                AbilityCooldownPacket::encode, AbilityCooldownPacket::decode, AbilityCooldownPacket::handle);
     }
 }

@@ -25,6 +25,9 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> NEXUS_CAST = reg("nexus_cast");
     public static final RegistryObject<SoundEvent> NEXUS_WAVE = reg("nexus_wave");
     public static final RegistryObject<SoundEvent> NEXUS_HUM = reg("nexus_hum");
+    public static final RegistryObject<SoundEvent> NEXUS_SLASH_CHARGE = reg("nexus_slash_charge");
+    public static final RegistryObject<SoundEvent> NEXUS_SLASH_CAST = reg("nexus_slash_cast");
+    public static final RegistryObject<SoundEvent> NEXUS_SLASH_IMPACT = reg("nexus_slash_impact");
 
     private static RegistryObject<SoundEvent> reg(String name) {
         return SOUNDS.register(name,

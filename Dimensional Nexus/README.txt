@@ -28,7 +28,6 @@ DERLEME
     Cikti: build/libs/dimensional-nexus-1.0.0.jar  ->  Forge 1.20.1 "mods" klasorune at.
 
 KLASORLER
-  reference/                           konsept gorsel
   src/main/java/com/portalgun/         kod (PortalGunRenderer = silah modeli/animasyonlari)
   src/main/resources/assets/portalgun  dokular, sesler (sounds/*.ogg), dil dosyalari
 
@@ -56,11 +55,30 @@ Panel: R ekraninda yedek dugmeler kaldirildi, yalnizca silahin ustundeki panel d
 
 PORTAL (v3): kendi shader'imiz (shaders/core/portal_vortex.*) ile tamamen prosedurel girdap: iki derinlik katmani + paralaks, kara delik ve akrasyon halkasi, akan enerji damarlari, yildizlar, akan enerji halkasi, isik halesi; acilis/aktif/kapanis ayni egride. Shader yuklenemezse (logda "Portal girdabi shader'i yuklenemedi" yazar) eski dokulu portal otomatik devreye girer.
 
-NEXUS SWORD (v4)
+NEXUS SWORD (v5)
   Tarif: 4 ametist kuresi + ender incisi + netherite kulcesi + aglayan obsidyen (AEA / ANA / _O_) -> Nexus Sword
+  Saldiri hasari 11, dayaniklilik 4500, saldiri hizi 1.8 (NexusTier.java)
   Sol tik: normal saldiri (mor isik izi, vurus parcaciklari ve sesi)
   Sag tik: Nexus Dalgasi (ileri giden mor hilal, sunucuda hasar verir, bekleme suresi var)
-  Ayarlar: config/dimensional-nexus-common.toml  (waveDamage, waveCooldownTicks, waveRange, waveWidth, waveKnockback)
-  Yakin dovus hasari/dayaniklilik: src/main/java/com/portalgun/NexusTier.java
-  Model: PortalGunRenderer gibi kodla cizilen 3D model (NexusSwordRenderer.java); Blockbench dosyasi yok.
+  Z: Nexus Slash / Boyutsal Kesik (asagida)
+  Ayarlar: config/dimensional-nexus-common.toml
+    [nexus_sword]  waveDamage, waveCooldownTicks, waveRange, waveWidth, waveKnockback
+    [nexus_slash]  slashDamage, slashCooldownTicks, slashWindupTicks, slashRange, slashWidth,
+                   slashKnockback, slashImpactRadius
+  Model: kodla cizilen 3D model (NexusSwordRenderer.java, palet: nexus_sword_palette.png); Blockbench dosyasi yok.
   Sesler: assets/portalgun/sounds/nexus_*.ogg (sentezlenmis, ozel)
+
+NEXUS SLASH (Z) VE HUD
+  Z tusuna basinca kilic enerji toplar (yukleme animasyonu), kisa sure sonra savurur ve kavisli bir enerji kesigi
+  ileri gider. Bir yuzeye veya varliga carpinca gerceklik catlaklari ve enerji halkasi cikar.
+  Hasar, bekleme suresi ve carpisma SUNUCUDA hesaplanir; efektler yalnizca gorsel. HUD'daki bekleme sayaci
+  sunucudan gelen gercek sureyi gosterir. Bekleme bitmeden tekrar basilirsa sunucu istegi reddeder.
+  Tuslar: Z, C, X, V (Ayarlar > Kontroller > "Dimensional Nexus"; yalnizca kilic elindeyken calisir,
+  baska tusla cakisirsa Minecraft cakisma uyarisi verir). Su an yalnizca Z aktif; C, X, V gorunur ama kilitli.
+  HUD yalnizca Nexus Sword ana eldeyken cizilir: sol ustte baslik, sag ustte durum paneli, ust ortada yetenek
+  afisi (yetenek kullanilinca), sol altta bildirim, alt ortada 4 yetenek paneli ve iki yaninda can/zirh/aclik
+  cubuklari. Bu sirada vanilla kalp/zirh/aclik ve efekt simgeleri gizlenir; yaratici modda can/zirh/aclik
+  gizli kalir, yetenek paneli gorunur. Tus etiketleri Kontroller'deki atamaya gore guncellenir.
+  Kod: NexusAbilities (sunucu), NexusSlashEntity / NexusSlashRenderer, SwordState + ClientSwordPose (animasyon),
+  NexusHud + HudState (arayuz), shaders/core/nexus_slash.* (shader yuklenemezse dokulu yedek devreye girer).
+  Ag protokolu surumu 5 (eski surumle ayni sunucuya baglanilamaz).

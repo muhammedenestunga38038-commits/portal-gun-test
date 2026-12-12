@@ -3,6 +3,7 @@ package com.portalgun;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -95,6 +96,11 @@ public class NexusSwordItem extends SwordItem {
                 NexusConfig.waveCooldownTicks() / 20).withStyle(ChatFormatting.LIGHT_PURPLE));
         tooltip.add(Component.translatable("tooltip.portalgun.sword.damage",
                 String.format("%.1f", NexusConfig.waveDamage() / 2.0)).withStyle(ChatFormatting.DARK_PURPLE));
+        tooltip.add(Component.translatable("tooltip.portalgun.sword.z",
+                Component.translatable("ability.portalgun.z.name"),
+                String.format("%.1f", NexusConfig.slashDamage() / 2.0),
+                NexusConfig.slashCooldownTicks() / 20).withStyle(ChatFormatting.LIGHT_PURPLE));
+        tooltip.add(Component.translatable("tooltip.portalgun.sword.locked").withStyle(ChatFormatting.DARK_GRAY));
     }
 
     @Override
@@ -103,6 +109,13 @@ public class NexusSwordItem extends SwordItem {
             @Override
             public BlockEntityWithoutLevelRenderer getCustomRenderer() {
                 return NexusSwordRenderer.getInstance();
+            }
+
+            /** Z enerji yuklenirken (3. sahis) kol yukari kalkar; aksi halde vanilla kilic tutusu. */
+            @Override
+            public HumanoidModel.ArmPose getArmPose(LivingEntity entity, InteractionHand hand, ItemStack itemStack) {
+                double now = entity.level().getGameTime() + net.minecraft.client.Minecraft.getInstance().getFrameTime();
+                return SwordState.windupProgress(entity.getId(), now) >= 0.0F ? ClientSwordPose.WINDUP : null;
             }
         });
     }

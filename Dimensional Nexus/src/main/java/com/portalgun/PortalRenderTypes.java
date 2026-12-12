@@ -12,6 +12,7 @@ import net.minecraft.client.renderer.ShaderInstance;
  */
 public class PortalRenderTypes extends RenderType {
     public static ShaderInstance vortexShader;
+    public static ShaderInstance slashShader;
 
     private PortalRenderTypes(String name, VertexFormat format, VertexFormat.Mode mode, int bufferSize,
                               boolean affectsCrumbling, boolean sortOnUpload, Runnable setup, Runnable clear) {
@@ -27,6 +28,24 @@ public class PortalRenderTypes extends RenderType {
                     .setCullState(NO_CULL)
                     .setWriteMaskState(COLOR_WRITE)
                     .createCompositeState(false));
+
+    /** Nexus enerji kesigi (dalga ve Nexus Slash) icin render tipi. */
+    private static final RenderType SLASH = create("portalgun_slash",
+            DefaultVertexFormat.POSITION_COLOR_TEX, VertexFormat.Mode.QUADS, 256, false, true,
+            CompositeState.builder()
+                    .setShaderState(new ShaderStateShard(() -> slashShader))
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false));
+
+    public static RenderType slash() {
+        return SLASH;
+    }
+
+    public static boolean slashAvailable() {
+        return slashShader != null;
+    }
 
     public static RenderType vortex() {
         return VORTEX;
