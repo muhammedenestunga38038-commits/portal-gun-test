@@ -55,17 +55,32 @@ Panel: R ekraninda yedek dugmeler kaldirildi, yalnizca silahin ustundeki panel d
 
 PORTAL (v3): kendi shader'imiz (shaders/core/portal_vortex.*) ile tamamen prosedurel girdap: iki derinlik katmani + paralaks, kara delik ve akrasyon halkasi, akan enerji damarlari, yildizlar, akan enerji halkasi, isik halesi; acilis/aktif/kapanis ayni egride. Shader yuklenemezse (logda "Portal girdabi shader'i yuklenemedi" yazar) eski dokulu portal otomatik devreye girer.
 
-NEXUS SWORD (v5)
+NEXUS SWORD (v6)
   Tarif: 4 ametist kuresi + ender incisi + netherite kulcesi + aglayan obsidyen (AEA / ANA / _O_) -> Nexus Sword
   Saldiri hasari 11, dayaniklilik 4500, saldiri hizi 1.8 (NexusTier.java)
-  Sol tik: normal saldiri (mor isik izi, vurus parcaciklari ve sesi)
+  Sol tik: normal saldiri + anime tarzi kesis efekti (asagida)
   Sag tik: Nexus Dalgasi (ileri giden mor hilal, sunucuda hasar verir, bekleme suresi var)
   Z: Nexus Slash / Boyutsal Kesik (asagida)
   Ayarlar: config/dimensional-nexus-common.toml
     [nexus_sword]  waveDamage, waveCooldownTicks, waveRange, waveWidth, waveKnockback
-    [nexus_slash]  slashDamage, slashCooldownTicks, slashWindupTicks, slashRange, slashWidth,
-                   slashKnockback, slashImpactRadius
-  Model: kodla cizilen 3D model (NexusSwordRenderer.java, palet: nexus_sword_palette.png); Blockbench dosyasi yok.
+    [nexus_slash]  slashDamage (18 = 9 kalp), slashCooldownTicks (200 = 10 sn), slashWindupTicks, slashRange,
+                   slashWidth, slashKnockback, slashImpactRadius
+    Not: bu dosya ilk calistirmada olusur; sonradan degisen varsayilanlar var olan dosyaya islemez.
+    Cooldown 10 saniye degilse dosyayi silin ya da slashCooldownTicks degerini 200 yapin.
+  MODEL: siyah / koyu mor, parlak mor damarli, tirtikli anime kilici. Ortada buyuk kristal, yildiz biciminde
+    koruyucu (kanat ve boynuzlar), halkali kabza, sivri topuz, kilicin etrafinda donen mor halkalar ve suzulen
+    kristal kiymiklari. Model verisi NexusSwordModel.java (yuz listesi), cizim NexusSwordRenderer.java,
+    renkler nexus_sword_palette.png (16 hucre). Blockbench dosyasi yok; model kodla cizilir.
+    Elde boyut/konum: assets/portalgun/models/item/nexus_sword.json icindeki "display" (scale, translation,
+    rotation). 1. sahista kilic cok buyuk/kucuk gorunuyorsa firstperson_righthand scale degerini degistirin.
+  SOL TIK EFEKTLERI (NexusStrikeFx.java): partikul yok; ozel cizilen enerji seritleri, kristal parcalar ve
+    parlamalar. Her savurusta bir oncekinden farkli bir tur secilir:
+      1) Circular Slash: hedefi saran buyuk kavisli mor-beyaz enerji yayi, ic kenarinda sivri parcalar
+      2) Cross Slash: capraz iki enerji kesigi, kesisimde beyaz-mor parlama ve etrafa saçilan koyu parcalar
+      3) Energy Ring: hedefin cevresinde genisleyen iki halka, sivri parcalar, yukselen isik sutunlari
+    Efektler yalnizca gorsel (hasar vanilla saldiri yolundan, degismedi); hedef yoksa bakilan noktada cikar.
+    Z ve sag tik savurmalari bu efekti tetiklemez. Kisa omurlu (10-14 tik) ve en fazla 12 efekt eszamanli.
+    Vanilla "supurme" (beyaz yay) kilicin supurme saldirisi aktifken ayrica cikabilir; istenirse kapatilir.
   Sesler: assets/portalgun/sounds/nexus_*.ogg (sentezlenmis, ozel)
 
 NEXUS SLASH (Z) VE HUD

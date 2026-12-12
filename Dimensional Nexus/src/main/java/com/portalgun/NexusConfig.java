@@ -40,7 +40,7 @@ public final class NexusConfig {
         SLASH_DAMAGE = b.comment("Z - Nexus Slash hasari (normal saldiridan bagimsiz; 2.0 = 1 kalp).")
                 .defineInRange("slashDamage", 18.0, 0.0, 1000.0);
         SLASH_COOLDOWN_TICKS = b.comment("Nexus Slash bekleme suresi (tik; 20 tik = 1 saniye). HUD bu sureyi gosterir.")
-                .defineInRange("slashCooldownTicks", 240, 0, 72000);
+                .defineInRange("slashCooldownTicks", 200, 0, 72000);
         SLASH_WINDUP_TICKS = b.comment("Enerji yuklenme suresi (tik); animasyon ve kesigin firlama ani bu sureyle senkronlu.")
                 .defineInRange("slashWindupTicks", 7, 1, 40);
         SLASH_RANGE = b.comment("Kesigin gidebildigi en uzun mesafe (blok).")

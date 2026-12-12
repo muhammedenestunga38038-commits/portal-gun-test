@@ -5,7 +5,6 @@ import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
@@ -49,12 +48,15 @@ public class NexusSwordItem extends SwordItem {
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
     }
 
-    /** Savurma: istemcide mor isik izi, sunucuda savurma sesi. (Baskalarinin savurusu da burada tetiklenir.) */
+    /**
+     * Savurma: istemcide anime tarzi kesis efekti (NexusStrikeFx; Z ve sag tik savurmalarinda uretilmez),
+     * sunucuda savurma sesi. (Baskalarinin savurusu da burada tetiklenir.)
+     */
     @Override
     public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
         Level level = entity.level();
         if (level.isClientSide) {
-            NexusFx.swingTrail(entity);
+            NexusStrikeFx.onSwing(entity);
         } else {
             level.playSound(null, entity.getX(), entity.getY(), entity.getZ(), ModSounds.NEXUS_SWING.get(),
                     SoundSource.PLAYERS, 0.8F, 0.92F + level.random.nextFloat() * 0.16F);
@@ -62,15 +64,11 @@ public class NexusSwordItem extends SwordItem {
         return false;
     }
 
-    /** Vurus: ozel parcacik ve ses (sunucu). */
+    /** Vurus: yalnizca ses (gorsel kesis efektleri NexusStrikeFx'te; hasar vanilla saldiri yolundan, degismedi). */
     @Override
     public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
         boolean result = super.hurtEnemy(stack, target, attacker);
         if (target.level() instanceof ServerLevel sl) {
-            double y = target.getY() + target.getBbHeight() * 0.55;
-            sl.sendParticles(NexusFx.PURPLE, target.getX(), y, target.getZ(), 10, 0.3, 0.3, 0.3, 0.05);
-            sl.sendParticles(ParticleTypes.END_ROD, target.getX(), y, target.getZ(), 6, 0.25, 0.25, 0.25, 0.08);
-            sl.sendParticles(ParticleTypes.REVERSE_PORTAL, target.getX(), y, target.getZ(), 8, 0.2, 0.3, 0.2, 0.15);
             sl.playSound(null, target.getX(), target.getY(), target.getZ(), ModSounds.NEXUS_HIT.get(),
                     SoundSource.PLAYERS, 0.9F, 0.95F + sl.random.nextFloat() * 0.1F);
         }

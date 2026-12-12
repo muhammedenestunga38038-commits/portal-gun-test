@@ -119,6 +119,12 @@ public final class SwordState {
         zPending = true;
     }
 
+    /** Bu varlik yakinlarda bir yetenek (Z) baslatti mi? Sol tik efektinin yetenek savurmasina karismamasi icin. */
+    public static boolean abilityActive(int entityId, double now) {
+        double[] a = ABILITY.get(entityId);
+        return a != null && now >= a[0] - 1.0 && now - a[0] < a[1] + 12.0;
+    }
+
     public static void pruneAbilities(long now) {
         ABILITY.values().removeIf(a -> now - a[0] > 60.0);
     }

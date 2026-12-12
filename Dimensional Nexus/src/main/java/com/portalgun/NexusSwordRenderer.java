@@ -19,11 +19,14 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Nexus Sword'u kodla cizer: gercek 3D kutulardan olusan uzun kristal namlu, sivri kabza, buyuk mor kristal,
- * iki ters donen enerji halkasi, kayan kristal parcaciklari ve ısıma. Item sprite'i gibi capraz (45 derece) durur;
- * boylece vanilla "handheld" display degerleri birinci/ucuncu sahista dogru calisir.
+ * Nexus Sword (v6): siyah / koyu mor, tirtikli, parlak damarli anime kilici.
  *
- * Yerel koordinat: +X bicak yonu (kabza sonu x=0, uc x=23), Y genislik, Z kalinlik (merkez 0).
+ * Model verisi NexusSwordModel'de (loft kayitlari: iki kesit arasi dikdortgen ya da elmas prizma); burada yuzlere
+ * acilir. Sabit parcalar bir kez uretilir, her karede yalnizca canli parcalar (kristal nabzi, yorunge halkalari,
+ * yildiz parlamasi, suzulen kristaller, savurma izi) yeniden hesaplanir.
+ *
+ * Yerel koordinat: +X bicak yonu (topuz ucu x=0, bicak ucu x=35.2), Y genislik, Z kalinlik (merkez 0).
+ * Kilic sprite gibi capraz (45 derece) durur; boylece "handheld" display degerleri 1. ve 3. sahista dogru calisir.
  */
 public class NexusSwordRenderer extends BlockEntityWithoutLevelRenderer {
     private static NexusSwordRenderer instance;
@@ -43,83 +46,134 @@ public class NexusSwordRenderer extends BlockEntityWithoutLevelRenderer {
     private static final ResourceLocation PALETTE =
             new ResourceLocation(PortalGunMod.MODID, "textures/item/nexus_sword_palette.png");
 
-    private static final int BLACK = 0, DPURP = 1, MPURP = 2, BPURP = 3, NEON = 4, CRYS = 5, DGRAY = 6,
-            STEEL = 7, WHITE = 8, DEEP = 9, CRYS2 = 10, VIOLET = 11;
+    // palet hucreleri (nexus_sword_palette.png, 4x4)
+    private static final int BLACK = 0, DPURP = 1, BPURP = 3, NEON = 4, CRYS = 5, WHITE = 8, CRYS2 = 10, VIOLET = 11,
+            PINK = 14, LAV = 15;
 
-    private static final float GRIP_X = 6.8F;     // kabzanin tutuldugu nokta (yerel x)
-    private static final float PIVOT = 11.5F;     // yerel x ekseninin model merkezine oturdugu nokta
+    private static final float GRIP_X = 7.3F;      // kabzanin tutuldugu nokta (yerel x)
+    private static final float PIVOT = 12.0F;      // eldeyken yerel x ekseninin model merkezine oturdugu nokta
+    private static final float CENTER = 17.6F;     // envanter/yer/cerceve icin kilicin ortasi
+    private static final float CRYSTAL_X = 13.0F;  // buyuk kristalin merkezi
 
-    private static float[] b(float x1, float y1, float z1, float x2, float y2, float z2, int cell) {
-        return new float[] {x1, y1, z1, x2, y2, z2, cell};
-    }
-
-    // ---- Geometri listeleri: C = merkez, M = Y ekseninde aynalanir (iki yan)
-    private static final List<float[]> SOLID_C = new ArrayList<>();
-    private static final List<float[]> SOLID_M = new ArrayList<>();
-    private static final List<float[]> GLOW_C = new ArrayList<>();
-    private static final List<float[]> GLOW_M = new ArrayList<>();
-    private static final List<float[]> DETAIL_C = new ArrayList<>();     // kucuk detaylar (3. sahista atlanir)
-    private static final List<float[]> BLADE_EDGE_M = new ArrayList<>(); // iz (ghost) icin bicak kenarlari
-    private static final List<float[]> BLADE_FULLER_C = new ArrayList<>();
+    // ---- sabit geometri: dortgen listeleri (her biri 16 sayi: 4 kose xyz, normal xyz, palet hucresi)
+    private static final List<float[]> SOLID = new ArrayList<>();
+    private static final List<float[]> DSOLID = new ArrayList<>();   // kucuk ayrintilar (3. sahista atlanir)
+    private static final List<float[]> GLOW = new ArrayList<>();
+    private static final List<float[]> DGLOW = new ArrayList<>();
+    private static final List<float[]> GEM = new ArrayList<>();
+    private static final List<float[]> TRAIL = new ArrayList<>();    // savurma izi icin bicak damar/kenar cizgileri
 
     static {
-        // ---------------- bicak: 9 dilim, uca dogru incelir; kenarlarda neon cizgi, ortada ince parlak olukk
-        final float bx0 = 11.4F;
-        final float seg = 1.2F;
-        for (int i = 0; i < 9; i++) {
-            float x0 = bx0 + i * seg;
-            float x1 = x0 + seg + 0.06F;
-            double f = i / 9.0;
-            float w = (float) (2.15 * (1.0 - Math.pow(f, 1.7)) + 0.15);
-            float t = (float) (0.85 - 0.5 * f);
-            SOLID_C.add(b(x0, -(w - 0.5F), -t * 0.9F, x1, w - 0.5F, t * 0.9F, BLACK));          // govde
-            SOLID_M.add(b(x0, w - 0.55F, -t * 0.5F, x1, w, t * 0.5F, DPURP));                   // egimli kenar
-            float[] edge = b(x0, w - 0.22F, -0.2F, x1, w + 0.1F, 0.2F, NEON);                    // neon kenar
-            GLOW_M.add(edge);
-            BLADE_EDGE_M.add(edge);
-            if (i < 7) {
-                float[] fuller = b(x0, -0.15F, -(t * 0.9F + 0.04F), x1, 0.15F, t * 0.9F + 0.04F, BPURP);
-                GLOW_C.add(fuller);
-                BLADE_FULLER_C.add(fuller);
+        float[] data = NexusSwordModel.data();
+        float[] corner = new float[24];
+        float[] quad = new float[16];
+        for (int o = 0; o + NexusSwordModel.REC <= data.length; o += NexusSwordModel.REC) {
+            int kind = (int) data[o];
+            int cell = (int) data[o + 19];
+            int layer = (int) data[o + 20];
+            fillCorners(corner, kind, data, o + 1, o + 10);
+            for (int f = 0; f < 6; f++) {
+                if (buildFace(corner, f, quad, cell)) {
+                    float[] q = quad.clone();
+                    switch (layer) {
+                        case 0 -> SOLID.add(q);
+                        case 1 -> GLOW.add(q);
+                        case 2 -> GEM.add(q);
+                        case 3 -> DSOLID.add(q);
+                        case 4 -> DGLOW.add(q);
+                        default -> {
+                            GLOW.add(q);
+                            TRAIL.add(q);
+                        }
+                    }
+                }
             }
         }
-        SOLID_C.add(b(11.4F, -0.35F, -0.95F, 21.0F, 0.35F, 0.95F, DGRAY));                       // sirt
-        SOLID_C.add(b(22.2F, -0.18F, -0.2F, 22.9F, 0.18F, 0.2F, DPURP));                         // sivri uc
-        GLOW_C.add(b(22.6F, -0.12F, -0.14F, 23.3F, 0.12F, 0.14F, CRYS));                         // uc kristali
-        float[][] facets = {{13.0F, 0.9F}, {15.0F, -0.8F}, {16.9F, 0.5F}, {18.6F, -0.35F}};
-        for (float[] fc : facets) {                                                              // gomulu kristal yuzler
-            GLOW_C.add(b(fc[0], fc[1] - 0.22F, 0.8F, fc[0] + 0.5F, fc[1] + 0.22F, 1.15F, CRYS2));
-            GLOW_C.add(b(fc[0], fc[1] - 0.22F, -1.15F, fc[0] + 0.5F, fc[1] + 0.22F, -0.8F, CRYS2));
-        }
-
-        // ---------------- siperlik (karmasik sivri kabza kismi)
-        SOLID_C.add(b(9.0F, -2.1F, -1.35F, 11.4F, 2.1F, 1.35F, DGRAY));                          // merkez yuva
-        SOLID_C.add(b(9.2F, -2.3F, -1.0F, 11.2F, 2.3F, 1.0F, BLACK));
-        SOLID_M.add(b(9.4F, 2.0F, -1.5F, 11.0F, 4.6F, 1.5F, BLACK));                             // kanat
-        SOLID_M.add(b(10.0F, 4.2F, -1.25F, 11.8F, 5.6F, 1.25F, DGRAY));                          // yukari kivrilan boynuz
-        SOLID_M.add(b(10.8F, 5.2F, -1.0F, 12.8F, 6.4F, 1.0F, DPURP));
-        SOLID_M.add(b(12.2F, 5.9F, -0.7F, 13.8F, 6.6F, 0.7F, MPURP));                            // boynuz ucu
-        SOLID_M.add(b(8.2F, 2.8F, -1.2F, 9.4F, 4.4F, 1.2F, BLACK));                              // asagi mahmuz
-        SOLID_M.add(b(9.6F, 4.4F, -1.35F, 10.8F, 4.7F, 1.35F, STEEL));
-        GLOW_M.add(b(9.6F, 2.2F, 1.5F, 10.8F, 4.2F, 1.64F, NEON));                               // kanat isik cizgileri
-        GLOW_M.add(b(9.6F, 2.2F, -1.64F, 10.8F, 4.2F, -1.5F, NEON));
-        DETAIL_C.add(b(8.6F, -1.5F, -1.05F, 9.0F, 1.5F, 1.05F, STEEL));
-
-        // ---------------- sap
-        SOLID_C.add(b(4.4F, -0.95F, -0.95F, 9.0F, 0.95F, 0.95F, BLACK));
-        float[] bands = {5.0F, 6.6F, 8.2F};
-        for (float x : bands) {
-            SOLID_C.add(b(x, -1.08F, -1.08F, x + 0.4F, 1.08F, 1.08F, DPURP));
-            GLOW_C.add(b(x + 0.4F, -1.12F, -1.12F, x + 0.52F, 1.12F, 1.12F, BPURP));             // mor isik vurgulari
-        }
-
-        // ---------------- topuz
-        SOLID_C.add(b(2.6F, -1.5F, -1.5F, 4.4F, 1.5F, 1.5F, DGRAY));
-        SOLID_C.add(b(2.0F, -1.0F, -1.0F, 2.6F, 1.0F, 1.0F, STEEL));
-        SOLID_C.add(b(1.6F, -0.5F, -0.5F, 2.2F, 0.5F, 0.5F, BLACK));
-        SOLID_M.add(b(3.0F, 1.5F, -0.6F, 4.0F, 2.3F, 0.6F, BLACK));
-        DETAIL_C.add(b(3.2F, -1.62F, -0.6F, 3.8F, 1.62F, 0.6F, DPURP));
     }
+
+    /** Iki kesit (kind 0 dikdortgen, 1 elmas) icin 8 kose: 0-3 ilk kesit, 4-7 ikinci kesit. */
+    private static void fillCorners(float[] out, int kind, float[] d, int s0, int s1) {
+        sectionCorners(out, 0, kind, d[s0], d[s0 + 1], d[s0 + 2], d[s0 + 3], d[s0 + 4], d[s0 + 5], d[s0 + 6], d[s0 + 7], d[s0 + 8]);
+        sectionCorners(out, 12, kind, d[s1], d[s1 + 1], d[s1 + 2], d[s1 + 3], d[s1 + 4], d[s1 + 5], d[s1 + 6], d[s1 + 7], d[s1 + 8]);
+    }
+
+    private static void sectionCorners(float[] o, int off, int kind, float cx, float cy, float cz,
+                                       float ax, float ay, float az, float bx, float by, float bz) {
+        if (kind == 0) {
+            put(o, off, cx + ax + bx, cy + ay + by, cz + az + bz);
+            put(o, off + 3, cx + ax - bx, cy + ay - by, cz + az - bz);
+            put(o, off + 6, cx - ax - bx, cy - ay - by, cz - az - bz);
+            put(o, off + 9, cx - ax + bx, cy - ay + by, cz - az + bz);
+        } else {
+            put(o, off, cx + ax, cy + ay, cz + az);
+            put(o, off + 3, cx + bx, cy + by, cz + bz);
+            put(o, off + 6, cx - ax, cy - ay, cz - az);
+            put(o, off + 9, cx - bx, cy - by, cz - bz);
+        }
+    }
+
+    private static void put(float[] o, int i, float x, float y, float z) {
+        o[i] = x;
+        o[i + 1] = y;
+        o[i + 2] = z;
+    }
+
+    /** f: 0-3 yan yuzler, 4 ilk kapak, 5 ikinci kapak. Alani sifir olan yuzler atlanir; normal dista kalacak sekilde. */
+    private static boolean buildFace(float[] c, int f, float[] q, int cell) {
+        int i0, i1, i2, i3;
+        if (f < 4) {
+            int j = (f + 1) % 4;
+            i0 = f; i1 = j; i2 = 4 + j; i3 = 4 + f;
+        } else if (f == 4) {
+            i0 = 0; i1 = 1; i2 = 2; i3 = 3;
+        } else {
+            i0 = 4; i1 = 5; i2 = 6; i3 = 7;
+        }
+        int[] idx = {i0, i1, i2, i3};
+        for (int k = 0; k < 4; k++) {
+            q[k * 3] = c[idx[k] * 3];
+            q[k * 3 + 1] = c[idx[k] * 3 + 1];
+            q[k * 3 + 2] = c[idx[k] * 3 + 2];
+        }
+        float dx1 = q[6] - q[0], dy1 = q[7] - q[1], dz1 = q[8] - q[2];
+        float dx2 = q[9] - q[3], dy2 = q[10] - q[4], dz2 = q[11] - q[5];
+        float nx = dy1 * dz2 - dz1 * dy2;
+        float ny = dz1 * dx2 - dx1 * dz2;
+        float nz = dx1 * dy2 - dy1 * dx2;
+        float len = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+        if (len < 1.0E-5F) {
+            return false;
+        }
+        nx /= len;
+        ny /= len;
+        nz /= len;
+        float cx = 0.0F, cy = 0.0F, cz = 0.0F;
+        for (int k = 0; k < 8; k++) {
+            cx += c[k * 3];
+            cy += c[k * 3 + 1];
+            cz += c[k * 3 + 2];
+        }
+        cx /= 8.0F;
+        cy /= 8.0F;
+        cz /= 8.0F;
+        float qx = (q[0] + q[3] + q[6] + q[9]) / 4.0F - cx;
+        float qy = (q[1] + q[4] + q[7] + q[10]) / 4.0F - cy;
+        float qz = (q[2] + q[5] + q[8] + q[11]) / 4.0F - cz;
+        if (nx * qx + ny * qy + nz * qz < 0.0F) {
+            nx = -nx;
+            ny = -ny;
+            nz = -nz;
+        }
+        q[12] = nx;
+        q[13] = ny;
+        q[14] = nz;
+        q[15] = cell;
+        return true;
+    }
+
+    // ---- canli parcalar icin ortak ara bellekler (yalnizca cizim is parcacigi)
+    private static final float[] DC = new float[24];
+    private static final float[] DQ = new float[16];
 
     @Override
     public void renderByItem(ItemStack stack, ItemDisplayContext ctx, PoseStack ps,
@@ -130,22 +184,23 @@ public class NexusSwordRenderer extends BlockEntityWithoutLevelRenderer {
         boolean first = ctx.firstPerson();
         boolean third = ctx == ItemDisplayContext.THIRD_PERSON_LEFT_HAND
                 || ctx == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
+        boolean inHand = first || third;
         boolean ground = ctx == ItemDisplayContext.GROUND;
         boolean detail = !third;
 
         double ang = SwordState.ringAngle + SwordState.ringSpeed * partial;
         float pulse = 0.5F + 0.5F * Mth.sin((float) (now * 0.15));
-        float castAng = (first || third) ? SwordState.angle(now) : 0.0F;
-        float flare = (first || third) ? SwordState.flare(now) : 0.0F;
-        float roll = (first || third) ? SwordState.roll(now) : 0.0F;
-        float inten = Mth.clamp(0.72F + 0.2F * pulse + 0.25F * flare, 0.0F, 1.0F);
+        float castAng = inHand ? SwordState.angle(now) : 0.0F;
+        float flare = inHand ? SwordState.flare(now) : 0.0F;
+        float roll = inHand ? SwordState.roll(now) : 0.0F;
+        float inten = Mth.clamp(0.74F + 0.2F * pulse + 0.25F * flare, 0.0F, 1.0F);
         float swing = (first && mc.player != null) ? mc.player.getAttackAnim(partial) : 0.0F;
         float trail = Mth.sin(swing * (float) Math.PI);
 
         ps.pushPose();
         ps.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
 
-        // Ozel saldiri animasyonu: kabzadan kurulur, one savrulur, yerine oturur (model uzayinda, elde sprite duzleminde)
+        // Ozel yetenek animasyonu: kabzadan kurulur, one savrulur, yerine oturur (sprite duzleminde)
         if (castAng != 0.0F) {
             float gx = 8.0F + (GRIP_X - PIVOT) * 0.7071F;
             ps.translate(gx, gx, 8.0F);
@@ -155,87 +210,128 @@ public class NexusSwordRenderer extends BlockEntityWithoutLevelRenderer {
             ps.translate(thrust * 0.7071F, thrust * 0.7071F, 0.0F);
         }
 
-        // Yerel cerceve: kilic sprite gibi capraz (45 derece), merkeze oturur
+        // Yerel cerceve: kilic sprite gibi capraz (45 derece). Eldeyse kabza, degilse kilicin ortasi merkeze oturur.
         ps.translate(8.0F, 8.0F, 8.0F);
         ps.mulPose(Axis.ZP.rotationDegrees(45.0F));
-        ps.scale(0.94F, 0.94F, 0.94F);
+        float pivot = inHand ? PIVOT : CENTER;
+        float fit = inHand ? 0.9F : (ground ? 0.8F : 0.5F);
+        ps.scale(fit, fit, fit);
         if (roll != 0.0F) {
             ps.mulPose(Axis.XP.rotationDegrees(roll)); // kendi ekseni etrafinda donus
         }
-        ps.translate(-PIVOT, 0.0F, 0.0F);
+        ps.translate(-pivot, 0.0F, 0.0F);
 
-        // ---------------- 1) kati geometri
+        int full = LightTexture.FULL_BRIGHT;
+
+        // ---------------- 1) kati geometri (dunya isigi)
         VertexConsumer solid = buffer.getBuffer(RenderType.entityCutoutNoCull(PALETTE));
         PoseStack.Pose pose = ps.last();
-        drawList(solid, pose, SOLID_C, false, light, 1F, 1F, 1F, 1F);
-        drawList(solid, pose, SOLID_M, false, light, 1F, 1F, 1F, 1F);
-        drawList(solid, pose, SOLID_M, true, light, 1F, 1F, 1F, 1F);
+        drawQuads(solid, pose, SOLID, light, 1F, 1F, 1F, 1F);
         if (detail) {
-            drawList(solid, pose, DETAIL_C, false, light, 1F, 1F, 1F, 1F);
+            drawQuads(solid, pose, DSOLID, light, 1F, 1F, 1F, 1F);
         }
-        // kabza merkezindeki kristal yuva cercevesi
-        gem(ps, solid, 10.2F, 2.4F, 1.5F, DEEP, light, 1F, 1F, 1F, 1F);
 
-        // ---------------- 2) parlayan parcalar
+        // ---------------- 2) parlayan parcalar (tam parlak, yari saydam)
         VertexConsumer glow = buffer.getBuffer(RenderType.entityTranslucentEmissive(PALETTE));
-        int full = LightTexture.FULL_BRIGHT;
-        pose = ps.last();
-        drawList(glow, pose, GLOW_C, false, full, inten, inten, inten, 1F);
-        drawList(glow, pose, GLOW_M, false, full, inten, inten, inten, 1F);
-        drawList(glow, pose, GLOW_M, true, full, inten, inten, inten, 1F);
+        drawQuads(glow, pose, GLOW, full, inten, inten, inten, 1F);
+        if (detail) {
+            drawQuads(glow, pose, DGLOW, full, inten, inten, inten, 0.9F);
+        }
+        float gemPulse = 0.88F + 0.12F * pulse + 0.35F * flare;
+        drawQuads(glow, pose, GEM, full, gemPulse, gemPulse, gemPulse, 0.96F);
 
-        // buyuk mor kristal (kabzanin merkezi) + isima
-        float gemPulse = 0.85F + 0.15F * pulse + 0.35F * flare;
-        gem(ps, glow, 10.2F, 2.4F, 1.5F, BPURP, full, gemPulse, gemPulse, gemPulse, 0.95F);
-        gem(ps, glow, 10.2F, 1.6F, 0.9F, WHITE, full, 1F, 1F, 1F, 0.95F);
-        float haloHalf = 2.4F + 0.5F * pulse + 1.2F * flare;
-        gem(ps, glow, 10.2F, haloHalf * 1.6F, haloHalf, VIOLET, full, 1F, 1F, 1F, 0.2F + 0.15F * flare);
-        // topuz kristali
-        gem(ps, glow, 0.6F, 2.6F, 0.85F, BPURP, full, gemPulse, gemPulse, gemPulse, 0.95F);
-        gem(ps, glow, 0.6F, 1.2F, 0.5F, CRYS, full, 1F, 1F, 1F, 0.95F);
+        // kristal isimasi: buyuk, yumusak mor elmas + dort uclu yildiz parlamasi
+        float halo = 1.0F + 0.12F * pulse + 0.7F * flare;
+        diamond(glow, pose, CRYSTAL_X - 3.6F * halo, CRYSTAL_X + 4.2F * halo, CRYSTAL_X, 2.5F * halo, 1.9F * halo, VIOLET, full,
+                0.18F + 0.12F * flare);
+        float starLen = 3.4F + 1.6F * flare + 0.5F * pulse;
+        star(glow, pose, CRYSTAL_X, starLen, WHITE, full, 0.85F * inten);
 
-        // iki enerji halkasi: bicak ekseni etrafinda, farkli hiz ve yonde
+        // yorunge halkalari: kristalin etrafinda ve bicak boyunca, farkli hizda ve yonde
         float expand = 1.0F + 0.35F * flare;
-        ring(ps, glow, 15.0F, 3.0F * expand, (float) (ang % 360.0), 10, 0.55F, 1.4F, 0.34F, NEON, full, inten);
-        ring(ps, glow, 17.8F, 2.3F * expand, (float) (-ang * 1.55 % 360.0 + 18.0), 8, 0.5F, 1.2F, 0.3F, BPURP, full, inten);
+        hoop(ps, glow, CRYSTAL_X, 6.4F * expand, (float) (ang % 360.0), 16.0F, detail ? 22 : 14, 0.34F, NEON, full, inten);
+        if (detail) {
+            hoop(ps, glow, 19.6F, 4.0F * expand, (float) (-ang * 1.55 % 360.0 + 18.0), -12.0F, 18, 0.26F, BPURP, full, inten);
+            hoop(ps, glow, 7.4F, 2.8F * expand, (float) (ang * 0.8 % 360.0 + 90.0), 10.0F, 14, 0.22F, CRYS2, full, inten);
+        } else {
+            hoop(ps, glow, 19.6F, 4.0F * expand, (float) (-ang * 1.55 % 360.0 + 18.0), -12.0F, 12, 0.26F, BPURP, full, inten);
+        }
 
-        // kilicin cevresinde suzulen kucuk mor kristal parcaciklari
+        // kilicin cevresinde suzulen kucuk kristal kiymiklari
         if (detail) {
             drawShards(glow, ps, now, full, inten, ground ? 14 : 9, ground ? 1.6F : 1.0F);
         }
 
-        // savrulurken mor isik izi (hayalet bicak kenarlari)
+        // savrulurken mor isik izi (hayalet bicak damarlari)
         if (trail > 0.02F) {
             for (int k = 1; k <= 3; k++) {
                 ps.pushPose();
                 ps.translate(GRIP_X, 0.0F, 0.0F);
                 ps.mulPose(Axis.ZP.rotationDegrees(k * 13.0F * trail));
                 ps.translate(-GRIP_X, 0.0F, 0.0F);
-                float a = trail * (0.55F - 0.15F * k);
-                PoseStack.Pose gp = ps.last();
-                drawList(glow, gp, BLADE_EDGE_M, false, full, 1F, 1F, 1F, a);
-                drawList(glow, gp, BLADE_EDGE_M, true, full, 1F, 1F, 1F, a);
-                drawList(glow, gp, BLADE_FULLER_C, false, full, 1F, 1F, 1F, a);
+                drawQuads(glow, ps.last(), TRAIL, full, 1F, 1F, 1F, trail * (0.5F - 0.13F * k));
                 ps.popPose();
             }
         }
 
         // yerdeyken: buyuk yavas nabiz atan hale
         if (ground) {
-            float gh = 3.6F + 0.8F * pulse;
-            gem(ps, glow, 11.0F, gh * 2.2F, gh, VIOLET, full, 1F, 1F, 1F, 0.14F + 0.08F * pulse);
+            float gh = 4.0F + 0.8F * pulse;
+            diamond(glow, pose, 12.0F - gh * 3.0F, 12.0F + gh * 3.0F, 12.0F, gh * 1.2F, gh * 0.8F, VIOLET, full,
+                    0.13F + 0.08F * pulse);
         }
 
         ps.popPose();
     }
 
-    /** Kristal: x ekseni etrafinda 45 derece dondurulmus uzun kutu. */
-    private void gem(PoseStack ps, VertexConsumer vc, float cx, float len, float half, int cell, int light,
-                     float r, float g, float bl, float a) {
+    // ------------------------------------------------------------------ canli parca yardimcilari
+
+    /** Elmas: x0'dan x1'e, belly'de en genis (hw x ht). */
+    private void diamond(VertexConsumer vc, PoseStack.Pose pose, float x0, float x1, float belly, float hw, float ht,
+                         int cell, int light, float alpha) {
+        loft(vc, pose, 1, x0, 0, 0, 0.01F, 0, 0, 0, 0, 0.01F, belly, 0, 0, 0, hw, 0, 0, 0, ht, cell, light, 1F, 1F, 1F, alpha);
+        loft(vc, pose, 1, belly, 0, 0, 0, hw, 0, 0, 0, ht, x1, 0, 0, 0, 0.01F, 0, 0, 0, 0.01F, cell, light, 1F, 1F, 1F, alpha);
+    }
+
+    /** Uc boyutlu dort uclu yildiz: bicak ekseni ve iki yan eksen boyunca ince, uclari sivri serit (xy ve xz duzlemleri). */
+    private void star(VertexConsumer vc, PoseStack.Pose pose, float cx, float len, int cell, int light, float alpha) {
+        float t = 0.1F;
+        float w = 0.32F;
+        float e = 0.02F;
+        for (int s = -1; s <= 1; s += 2) {
+            // bicak yonunde (x): xy duzleminde yassi ve xz duzleminde yassi
+            loft(vc, pose, 0, cx, 0, 0, 0, w, 0, 0, 0, t, cx + s * len, 0, 0, 0, e, 0, 0, 0, e, cell, light, 1F, 1F, 1F, alpha);
+            loft(vc, pose, 0, cx, 0, 0, 0, t, 0, 0, 0, w, cx + s * len, 0, 0, 0, e, 0, 0, 0, e, cell, light, 1F, 1F, 1F, alpha * 0.8F);
+            // yanlara: y ve z yonunde
+            loft(vc, pose, 0, cx, 0, 0, w, 0, 0, 0, 0, t, cx, s * len * 0.85F, 0, e, 0, 0, 0, 0, e, cell, light, 1F, 1F, 1F, alpha * 0.9F);
+            loft(vc, pose, 0, cx, 0, 0, w, 0, 0, 0, t, 0, cx, 0, s * len * 0.6F, e, 0, 0, 0, e, 0, cell, light, 1F, 1F, 1F, alpha * 0.7F);
+        }
+    }
+
+    /** Bicak ekseni (X) etrafinda donen, uclari incelen parlak halka (300 derece yay). */
+    private void hoop(PoseStack ps, VertexConsumer vc, float x, float radius, float angle, float tilt, int segs,
+                      float width, int cell, int light, float inten) {
         ps.pushPose();
-        ps.translate(cx, 0.0F, 0.0F);
-        ps.mulPose(Axis.XP.rotationDegrees(45.0F));
-        box(vc, ps.last(), b(-len / 2.0F, -half, -half, len / 2.0F, half, half, cell), false, light, r, g, bl, a);
+        ps.translate(x, 0.0F, 0.0F);
+        ps.mulPose(Axis.YP.rotationDegrees(tilt));
+        ps.mulPose(Axis.XP.rotationDegrees(angle));
+        PoseStack.Pose pose = ps.last();
+        double span = Math.toRadians(300.0);
+        for (int i = 0; i < segs; i++) {
+            double a0 = span * i / segs;
+            double a1 = span * (i + 1) / segs;
+            float s = (i + 0.5F) / segs;
+            float taper = (float) Math.pow(Mth.sin(s * (float) Math.PI), 0.65);
+            float w = width * (0.35F + 0.65F * taper);
+            float c0y = (float) Math.cos(a0) * radius, c0z = (float) Math.sin(a0) * radius;
+            float c1y = (float) Math.cos(a1) * radius, c1z = (float) Math.sin(a1) * radius;
+            float rn0y = (float) Math.cos(a0), rn0z = (float) Math.sin(a0);
+            float rn1y = (float) Math.cos(a1), rn1z = (float) Math.sin(a1);
+            float t = w * 0.45F;
+            loft(vc, pose, 0, 0, c0y, c0z, 0, rn0y * w * 0.5F, rn0z * w * 0.5F, t, 0, 0,
+                    0, c1y, c1z, 0, rn1y * w * 0.5F, rn1z * w * 0.5F, t, 0, 0,
+                    cell, light, inten, inten, inten, 0.35F + 0.6F * taper);
+        }
         ps.popPose();
     }
 
@@ -243,70 +339,50 @@ public class NexusSwordRenderer extends BlockEntityWithoutLevelRenderer {
         PoseStack.Pose pose = ps.last();
         for (int i = 0; i < count; i++) {
             double along = ((i * 1.37 + now * 0.05) % 14.0) / 14.0;      // 0..1 bicak boyunca yukari suzulur
-            float x = 7.0F + (float) (along * 15.0);
+            float x = 14.0F + (float) (along * 18.0);
             double a = now * 0.06 + i * 2.4;
-            float rad = (2.4F + 0.5F * Mth.sin((float) (now * 0.11 + i))) * spread;
+            float rad = (3.4F + 0.5F * Mth.sin((float) (now * 0.11 + i))) * spread;
             float y = (float) Math.cos(a) * rad;
             float z = (float) Math.sin(a) * rad;
-            float s = 0.2F + 0.12F * ((i * 37) % 10) / 10.0F;
+            float s = 0.32F + 0.2F * ((i * 37) % 10) / 10.0F;
             float fade = Mth.sin((float) (along * Math.PI));
-            box(vc, pose, b(x - s, y - s, z - s, x + s, y + s, z + s, i % 3 == 0 ? WHITE : CRYS), false, light,
-                    inten, inten, inten, 0.9F * fade);
+            // sivri kristal kiymik: bicak yonunde uzun elmas
+            loft(vc, pose, 1, x - s * 1.8F, y, z, 0.01F, 0, 0, 0, 0, 0.01F, x, y, z, 0, s * 0.55F, 0, 0, 0, s * 0.55F,
+                    i % 3 == 0 ? WHITE : CRYS, light, inten, inten, inten, 0.9F * fade);
+            loft(vc, pose, 1, x, y, z, 0, s * 0.55F, 0, 0, 0, s * 0.55F, x + s * 1.8F, y, z, 0.01F, 0, 0, 0, 0, 0.01F,
+                    i % 3 == 0 ? WHITE : CRYS, light, inten, inten, inten, 0.9F * fade);
         }
     }
 
-    private static void drawList(VertexConsumer vc, PoseStack.Pose pose, List<float[]> list, boolean mirrorY,
-                                 int light, float r, float g, float bl, float a) {
-        for (float[] e : list) {
-            box(vc, pose, e, mirrorY, light, r, g, bl, a);
+    // ------------------------------------------------------------------ dortgen ve prizma cizimi
+
+    private static void drawQuads(VertexConsumer vc, PoseStack.Pose pose, List<float[]> list, int light,
+                                  float r, float g, float b, float a) {
+        for (float[] q : list) {
+            float u = (((int) q[15] % 4) * 4 + 2) / 16.0F;
+            float v = (((int) q[15] / 4) * 4 + 2) / 16.0F;
+            for (int k = 0; k < 4; k++) {
+                vertex(vc, pose, q[k * 3], q[k * 3 + 1], q[k * 3 + 2], q[12], q[13], q[14], u, v, light, r, g, b, a);
+            }
         }
     }
 
-    /** Bicak ekseni (X) etrafinda donen halka. */
-    private static void ring(PoseStack ps, VertexConsumer vc, float x, float radius, float angle, int segs,
-                             float axial, float tang, float rad, int cell, int light, float inten) {
-        ps.pushPose();
-        ps.translate(x, 0.0F, 0.0F);
-        ps.mulPose(Axis.XP.rotationDegrees(angle));
-        float[] seg = b(-axial / 2.0F, radius - rad / 2.0F, -tang / 2.0F, axial / 2.0F, radius + rad / 2.0F, tang / 2.0F, cell);
-        for (int i = 0; i < segs; i++) {
-            ps.pushPose();
-            ps.mulPose(Axis.XP.rotationDegrees(360.0F * i / segs));
-            box(vc, ps.last(), seg, false, light, inten, inten, inten, 0.9F);
-            ps.popPose();
-        }
-        ps.popPose();
-    }
-
-    private static void box(VertexConsumer vc, PoseStack.Pose pose, float[] e, boolean mirrorY, int light,
-                            float r, float g, float b, float a) {
-        float x1 = e[0], y1 = e[1], z1 = e[2], x2 = e[3], y2 = e[4], z2 = e[5];
-        int cell = (int) e[6];
-        if (mirrorY) {
-            float ny1 = -y2;
-            float ny2 = -y1;
-            y1 = ny1;
-            y2 = ny2;
-        }
+    /** Tek bir prizma (kind 0 dikdortgen / 1 elmas) dogrudan cizilir (canli parcalar). */
+    private static void loft(VertexConsumer vc, PoseStack.Pose pose, int kind,
+                             float c0x, float c0y, float c0z, float a0x, float a0y, float a0z, float b0x, float b0y, float b0z,
+                             float c1x, float c1y, float c1z, float a1x, float a1y, float a1z, float b1x, float b1y, float b1z,
+                             int cell, int light, float r, float g, float b, float a) {
+        sectionCorners(DC, 0, kind, c0x, c0y, c0z, a0x, a0y, a0z, b0x, b0y, b0z);
+        sectionCorners(DC, 12, kind, c1x, c1y, c1z, a1x, a1y, a1z, b1x, b1y, b1z);
         float u = ((cell % 4) * 4 + 2) / 16.0F;
         float v = ((cell / 4) * 4 + 2) / 16.0F;
-        quad(vc, pose, x1, y2, z1, x2, y2, z1, x2, y2, z2, x1, y2, z2, 0, 1, 0, u, v, light, r, g, b, a);
-        quad(vc, pose, x1, y1, z2, x2, y1, z2, x2, y1, z1, x1, y1, z1, 0, -1, 0, u, v, light, r, g, b, a);
-        quad(vc, pose, x2, y1, z1, x2, y1, z2, x2, y2, z2, x2, y2, z1, 1, 0, 0, u, v, light, r, g, b, a);
-        quad(vc, pose, x1, y1, z2, x1, y1, z1, x1, y2, z1, x1, y2, z2, -1, 0, 0, u, v, light, r, g, b, a);
-        quad(vc, pose, x2, y1, z2, x1, y1, z2, x1, y2, z2, x2, y2, z2, 0, 0, 1, u, v, light, r, g, b, a);
-        quad(vc, pose, x1, y1, z1, x2, y1, z1, x2, y2, z1, x1, y2, z1, 0, 0, -1, u, v, light, r, g, b, a);
-    }
-
-    private static void quad(VertexConsumer vc, PoseStack.Pose pose,
-                             float ax, float ay, float az, float bx, float by, float bz,
-                             float cx, float cy, float cz, float dx, float dy, float dz,
-                             float nx, float ny, float nz, float u, float v, int light,
-                             float r, float g, float b, float a) {
-        vertex(vc, pose, ax, ay, az, nx, ny, nz, u, v, light, r, g, b, a);
-        vertex(vc, pose, bx, by, bz, nx, ny, nz, u, v, light, r, g, b, a);
-        vertex(vc, pose, cx, cy, cz, nx, ny, nz, u, v, light, r, g, b, a);
-        vertex(vc, pose, dx, dy, dz, nx, ny, nz, u, v, light, r, g, b, a);
+        for (int f = 0; f < 6; f++) {
+            if (buildFace(DC, f, DQ, cell)) {
+                for (int k = 0; k < 4; k++) {
+                    vertex(vc, pose, DQ[k * 3], DQ[k * 3 + 1], DQ[k * 3 + 2], DQ[12], DQ[13], DQ[14], u, v, light, r, g, b, a);
+                }
+            }
+        }
     }
 
     private static void vertex(VertexConsumer vc, PoseStack.Pose pose, float x, float y, float z,
