@@ -87,10 +87,10 @@ NEXUS SWORD (v6)
          Ayarlar (config): [nexus_ring] ringShardCount, ringTotalDamage, ringSeekRadius, ringCooldownTicks.
     Circular ve Cross yalnizca gorsel; hasar vanilla saldiri yolundan (degismedi). Z ve sag tik savurmalari ile
     kapi/koylu etkilesimleri kombo sayilmaz. Vanilla "supurme" (beyaz yay) ayrica cikabilir; istenirse kapatilir.
-  ELDEKI KILIC: birinci sahista kilic tamami gorunecek sekilde (bicak yukari, ucu ekranin ust-orta kismina dogru
-    hafif yatik) konumlandi; ucuncu sahista %36 buyutuldu. Ayarlar assets/portalgun/models/item/nexus_sword.json
-    "display" icinde: firstperson_* (1. sahis) ve thirdperson_* (3. sahis) birbirinden bagimsiz; sol el ayni
-    degerlerle otomatik yansitilir. scale = boyut, translation = konum, rotation = aci.
+  ELDEKI KILIC: birinci sahista vanilla kilic tutusu acisi korunur (rotation [0,-90,25]); kilicin tamami ekranda
+    kalsin diye yalnizca konum ve olcek kucuk olcude ayarlandi. Ucuncu sahista kilic buyutuldu. Ayarlar
+    assets/portalgun/models/item/nexus_sword.json "display" icinde: firstperson_* (1. sahis) ve thirdperson_*
+    (3. sahis) birbirinden bagimsiz. scale = boyut, translation = konum, rotation = aci.
   Sesler: assets/portalgun/sounds/nexus_*.ogg (sentezlenmis, ozel)
 
 NEXUS SLASH (Z) VE HUD

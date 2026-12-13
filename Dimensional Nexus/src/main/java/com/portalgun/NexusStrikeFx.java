@@ -456,7 +456,7 @@ public final class NexusStrikeFx {
         FLARE.add(px - ax + bx, py - ay + by, pz - az + bz, 0.0F, 0.0F, r, g, b, a);
     }
 
-    /** Merkezden etrafa sacilan kucuk parlak kivilcim parcalari. */
+    /** Merkezden etrafa saçilan kucuk parlak kivilcim parcalari. */
     private static void sparks(Fx fx, Random rnd, Vec3 ctr, Vec3 p1, Vec3 p2, int count, double startP, double p,
                                double reach, double len, float alpha) {
         double q = clamp01((p - startP) / 0.65);
@@ -740,78 +740,96 @@ public final class NexusStrikeFx {
         B1[0] = s.sx + s.out.x * 0.8 * fx.size + px * s.side * 0.9;
         B1[1] = s.sy + s.out.y * 0.8 * fx.size + 0.5 + 0.5 * s.lift;
         B1[2] = s.sz + s.out.z * 0.8 * fx.size + pz * s.side * 0.9;
-        B2[0] = s.tx + px * s.side * 0.55;
-        B2[1] = s.ty + 0.35 + 0.35 * s.lift;
-        B2[2] = s.tz + pz * s.side * 0.55;
+        double dx = s.tx - s.sx;
+        double dy = s.ty - s.sy;
+        double dz = s.tz - s.sz;
+        B2[0] = s.tx - dx * 0.30 - px * s.side * 0.6;
+        B2[1] = s.ty - dy * 0.30 + 0.35 * s.lift;
+        B2[2] = s.tz - dz * 0.30 - pz * s.side * 0.6;
         B3[0] = s.tx;
         B3[1] = s.ty;
         B3[2] = s.tz;
 
-        double t = smooth(u);
-        double[] pos = new double[3];
-        bez(t, pos);
-        double[] next = new double[3];
-        bez(Math.min(1.0, t + 0.04), next);
-        double dx = next[0] - pos[0];
-        double dy = next[1] - pos[1];
-        double dz = next[2] - pos[2];
-        double dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (dl < 1.0E-6) {
-            dx = 0.0;
-            dy = -1.0;
-            dz = 0.0;
-        } else {
-            dx /= dl;
-            dy /= dl;
-            dz /= dl;
+        double fadeIn = clamp01(age - s.delay);
+        float a = (float) (fadeIn * (s.targetId >= 0 ? 1.0 : 1.0 - u * u));
+        double[] pt = new double[3];
+        int n = 7;
+        for (int k = 0; k < n; k++) {
+            double tu = clamp01((age - 0.5 * k - s.delay) / s.flight);
+            bez(smooth(tu), pt);
+            PX[k] = pt[0];
+            PY[k] = pt[1];
+            PZ[k] = pt[2];
+            double f = 1.0 - k / (double) (n - 1);
+            PW0[k] = (float) Math.pow(f, 0.9);
+            PA[k] = (float) Math.pow(f, 0.7);
         }
-
-        // arkasinda kalan kisa enerji izi
-        int trailN = 12;
-        double span = Math.min(0.28, t);
-        for (int i = 0; i < trailN; i++) {
-            double frac = i / (double) (trailN - 1);
-            double ts = Math.max(0.0, t - span * (1.0 - frac));
-            double[] tp = new double[3];
-            bez(ts, tp);
-            PX[i] = tp[0];
-            PY[i] = tp[1];
-            PZ[i] = tp[2];
-            PW0[i] = (float) Math.pow(frac, 1.3);
-            PA[i] = (float) Math.pow(frac, 0.8);
+        double w = 0.06 * sc;
+        switch (s.kind) {
+            case 0 -> {
+                ribbon(GLOW, n, w * 1.1, 0.60F, 0.20F, 1.0F, a * 0.9F);
+                ribbon(GLOW, n, w * 0.4, 1.0F, 0.9F, 1.0F, a);
+            }
+            case 1 -> {
+                ribbon(GLOW, n, w, 0.95F, 0.85F, 1.0F, a * 0.95F);
+                ribbon(GLOW, n, w * 0.35, 1.0F, 1.0F, 1.0F, a);
+            }
+            default -> {
+                ribbon(DARK, n, w * 1.5, 0.11F, 0.02F, 0.24F, a * 0.9F);
+                ribbon(GLOW, n, w * 0.5, 0.55F, 0.20F, 0.95F, a * 0.8F);
+            }
         }
-        layers(trailN, 0.055 * sc, 0.85F, true);
-
-        // kristal parca govdesi
-        Vec3 base = new Vec3(pos[0], pos[1], pos[2]);
-        shard(BODY, base, dx, dy, dz, 0.42 * sc, 0.075 * sc, 1.0F, 0.9F, 1.0F, 0.95F);
-        shard(SPARK, base, dx, dy, dz, 0.52 * sc, 0.055 * sc, 0.85F, 0.55F, 1.0F, 0.9F);
-        if (s.kind == 0 && ((int) (age * 2.0) + s.spike) % 3 == 0) {
-            flash(base, 0.32 * sc, age * 0.4, 0.9F, 0.7F, 1.0F, 0.55F);
+        // govde: hareket yonune bakan kucuk kristal
+        bez(smooth(u), pt);
+        Vec3 head = new Vec3(pt[0], pt[1], pt[2]);
+        double[] nx = new double[3];
+        double[] pv = new double[3];
+        bez(smooth(Math.min(1.0, u + 0.04)), nx);
+        bez(smooth(Math.max(0.0, u - 0.04)), pv);
+        Vec3 d = new Vec3(nx[0] - pv[0], nx[1] - pv[1], nx[2] - pv[2]);
+        d = d.lengthSqr() < 1.0E-9 ? s.out : d.normalize();
+        double len = 0.36 * sc;
+        double wid = 0.075 * sc;
+        Vec3 base = head.subtract(d.scale(len * 0.85));
+        switch (s.kind) {
+            case 0 -> shard(SPARK, base, d.x, d.y, d.z, len, wid, 0.75F, 0.40F, 1.0F, a);
+            case 1 -> shard(SPARK, base, d.x, d.y, d.z, len, wid, 1.0F, 0.95F, 1.0F, a);
+            default -> shard(BODY, base, d.x, d.y, d.z, len, wid * 1.1, 1.0F, 1.0F, 1.0F, a);
         }
+        flash(head, 0.2 * sc, u * 6.0, s.kind == 1 ? 1.0F : 0.8F, s.kind == 1 ? 0.95F : 0.55F, 1.0F, a * 0.7F);
     }
 
-    /** Hedefe varis aninda kisa parlama ve kristal patlamasi. */
-    private static void impact(Fx fx, Seeker s, double dt) {
-        double p = clamp01(dt / IMPACT_TICKS);
-        if (p >= 1.0) {
+    /** Parca hedefe ulasti: kisa, kucuk ama belirgin enerji carpmasi (parlama, halka, capraz kesikler, kivilcimlar). */
+    private static void impact(Fx fx, Seeker s, double t) {
+        if (s.targetId < 0 || t < 0.0 || t >= IMPACT_TICKS) {
             return;
         }
+        double q = t / IMPACT_TICKS;
         double sc = 0.85 + 0.15 * fx.size;
-        Vec3 hit = new Vec3(s.tx, s.ty, s.tz);
-        float alpha = (float) Math.pow(1.0 - p, 1.5);
-        Random rnd = new Random(fx.seed ^ (s.spike * 31L + s.delay));
-        double reach = (0.55 + 0.55 * easeOut(p)) * sc;
-        for (int i = 0; i < 5; i++) {
-            double ang = (i / 5.0) * Math.PI * 2.0 + rnd.nextDouble() * 0.4;
-            double yOff = (rnd.nextDouble() - 0.5) * 0.7;
-            Vec3 d = new Vec3(Math.cos(ang), yOff, Math.sin(ang)).normalize();
-            Vec3 base = hit.add(d.scale(reach * 0.35));
-            shard(SPARK, base, d.x, d.y, d.z, 0.32 * sc * (1.0 - 0.4 * p), 0.05 * sc, 0.9F, 0.65F, 1.0F, alpha);
+        Vec3 c = new Vec3(s.tx, s.ty, s.tz);
+        Vec3 lv = new Vec3(lx, ly, lz);
+        Vec3 uv = new Vec3(ux, uy, uz);
+        float fa = (float) Math.pow(1.0 - q, 1.2);
+        flash(c, 0.95 * sc * (0.45 + 0.9 * easeOut(q * 2.0)), 0.0, 1.0F, 0.85F, 1.0F, fa);
+        flash(c, 0.55 * sc * (0.5 + 0.8 * easeOut(q * 2.0)), Math.PI / 4.0, 1.0F, 1.0F, 1.0F, fa * 0.9F);
+        double r = (0.12 + 0.62 * easeOut(q)) * sc;
+        int n = fillArc(c, lv, uv, r, r, 0.0, Math.PI * 2.0, 18);
+        layers(n, (0.012 + 0.04 * (1.0 - q)) * sc, fa, false);
+        double phi = s.side * 0.9 + 0.4;
+        for (int k = 0; k < 2; k++) {
+            double a = phi + k * 1.25;
+            Vec3 d = lv.scale(Math.cos(a)).add(uv.scale(Math.sin(a)));
+            Vec3 pp = lv.scale(-Math.sin(a)).add(uv.scale(Math.cos(a)));
+            int m = fillLine(c, d, pp, 0.6 * sc * (0.55 + 0.6 * easeOut(q * 1.6)), -1.0, 1.0, 0.0, 10);
+            layers(m, (0.008 + 0.026 * (1.0 - q)) * sc, fa, false);
         }
-        if (p < 0.65) {
-            float inten = (float) Math.sin(Math.PI * (p / 0.65)) * 0.85F;
-            flash(hit, 0.85 * sc * (0.6 + 0.6 * p), p * 1.5, 0.95F, 0.8F, 1.0F, inten);
+        for (int i = 0; i < 6; i++) {
+            double a = i * (Math.PI / 3.0) + s.side * 0.8;
+            Vec3 d = lv.scale(Math.cos(a)).add(uv.scale(Math.sin(a)));
+            Vec3 pos = c.add(d.scale((0.18 + 0.55 * easeOut(q)) * sc));
+            boolean white = i % 2 == 0;
+            shard(SPARK, pos, d.x, d.y, d.z, 0.22 * sc * (1.0 - 0.5 * q), 0.035 * sc, white ? 1.0F : 0.7F,
+                    white ? 0.95F : 0.35F, 1.0F, fa);
         }
     }
 }
