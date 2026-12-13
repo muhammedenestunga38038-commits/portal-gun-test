@@ -99,6 +99,7 @@ public final class NexusAbilities {
             return;
         }
         player.getMainHandItem().hurtAndBreak(1, player, p -> p.broadcastBreakEvent(InteractionHand.MAIN_HAND));
+        NexusCombo.markAbility(player); // Z savurmasi sol tik kombosuna sayilmaz
         player.swing(InteractionHand.MAIN_HAND, true);
         NexusSlashEntity.cast(level, player);
     }

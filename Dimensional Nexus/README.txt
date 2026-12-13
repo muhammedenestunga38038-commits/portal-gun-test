@@ -73,14 +73,24 @@ NEXUS SWORD (v6)
     renkler nexus_sword_palette.png (16 hucre). Blockbench dosyasi yok; model kodla cizilir.
     Elde boyut/konum: assets/portalgun/models/item/nexus_sword.json icindeki "display" (scale, translation,
     rotation). 1. sahista kilic cok buyuk/kucuk gorunuyorsa firstperson_righthand scale degerini degistirin.
-  SOL TIK EFEKTLERI (NexusStrikeFx.java): partikul yok; ozel cizilen enerji seritleri, kristal parcalar ve
-    parlamalar. Her savurusta bir oncekinden farkli bir tur secilir:
+  SOL TIK KOMBOSU (NexusCombo.java sunucu, NexusStrikeFx.java gorunum): partikul yok; ozel cizilen enerji
+    seritleri, kristal parcalar ve parlamalar. Sirayla 1. savurus Circular Slash, 2. Cross Slash, 3. Energy Ring;
+    2 saniye savurmayinca kombo basa doner. Efekt sunucudan paketle gelir (ag protokolu 6), herkes ayni efekti gorur.
       1) Circular Slash: hedefi saran buyuk kavisli mor-beyaz enerji yayi, ic kenarinda sivri parcalar
       2) Cross Slash: capraz iki enerji kesigi, kesisimde beyaz-mor parlama ve etrafa saçilan koyu parcalar
-      3) Energy Ring: hedefin cevresinde genisleyen iki halka, sivri parcalar, yukselen isik sutunlari
-    Efektler yalnizca gorsel (hasar vanilla saldiri yolundan, degismedi); hedef yoksa bakilan noktada cikar.
-    Z ve sag tik savurmalari bu efekti tetiklemez. Kisa omurlu (10-14 tik) ve en fazla 12 efekt eszamanli.
-    Vanilla "supurme" (beyaz yay) kilicin supurme saldirisi aktifken ayrica cikabilir; istenirse kapatilir.
+      3) Energy Ring: hedefin cevresinde genisleyen iki halka, sivri parcalar, yukselen isik sutunlari. Halkanin
+         kenarindaki parcalardan 6 tanesi (mor, beyaz, koyu mor kristal) ayrilip yakindaki dusmanlara (en fazla 3,
+         8 blok yaricap) kavisli yollarla, farkli aci ve zamanlarla ucar; varinca kucuk bir enerji carpmasi cikar.
+         Hedef yoksa parcalar dagilip kaybolur. Parcalar GERCEK hasar verir: toplam 6 (3 kalp) hasar parca sayisina
+         bolunur ve hedefler arasinda paylasilir; her parca kendi varis aninda vurur. Normal vurus (11) ayrica
+         uygulanir. Iki Energy Ring hasari arasinda en az 30 tik (1.5 sn) olmali (hizli tiklayip hasar kasmayi engeller).
+         Ayarlar (config): [nexus_ring] ringShardCount, ringTotalDamage, ringSeekRadius, ringCooldownTicks.
+    Circular ve Cross yalnizca gorsel; hasar vanilla saldiri yolundan (degismedi). Z ve sag tik savurmalari ile
+    kapi/koylu etkilesimleri kombo sayilmaz. Vanilla "supurme" (beyaz yay) ayrica cikabilir; istenirse kapatilir.
+  ELDEKI KILIC: birinci sahista kilic tamami gorunecek sekilde (bicak yukari, ucu ekranin ust-orta kismina dogru
+    hafif yatik) konumlandi; ucuncu sahista %36 buyutuldu. Ayarlar assets/portalgun/models/item/nexus_sword.json
+    "display" icinde: firstperson_* (1. sahis) ve thirdperson_* (3. sahis) birbirinden bagimsiz; sol el ayni
+    degerlerle otomatik yansitilir. scale = boyut, translation = konum, rotation = aci.
   Sesler: assets/portalgun/sounds/nexus_*.ogg (sentezlenmis, ozel)
 
 NEXUS SLASH (Z) VE HUD

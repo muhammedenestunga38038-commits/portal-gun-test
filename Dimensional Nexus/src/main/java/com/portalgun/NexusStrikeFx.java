@@ -2,9 +2,7 @@ package com.portalgun;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -12,12 +10,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -35,7 +28,8 @@ import org.joml.Vector3f;
  * bir efekt secilir. Efektler dunya uzayinda, "serit" (kameraya donuk enerji seridi) ve "kristal parca" geometrisiyle
  * cizilir; partikul kullanilmaz. Ayni anda en fazla MAX_ACTIVE efekt, hepsi birkac yuz kose: FPS maliyeti ihmal edilir.
  *
- * Z (Nexus Slash) ve sag tik dalgasi kendi savurmalarini yaptiklarinda efekt uretilmez (isAbilitySwing).
+ * Efektin turu, odagi ve (Energy Ring icin) hedefi arayan parcalarin plani sunucudan gelir (StrikeFxPacket; kombo
+ * mantigi ve hasar NexusCombo'da). Z (Nexus Slash) ve sag tik savurmalari kombo disindadir.
  */
 @Mod.EventBusSubscriber(modid = PortalGunMod.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class NexusStrikeFx {
@@ -46,8 +40,6 @@ public final class NexusStrikeFx {
     private static final int MAX_ACTIVE = 12;
     private static final int[] LIFE = {10, 12, 14};
     private static final List<Fx> ACTIVE = new ArrayList<>();
-    /** Varlik no -> {son efekt tiki, son efekt turu}. */
-    private static final Map<Integer, long[]> LAST = new HashMap<>();
 
     private NexusStrikeFx() {
     }
@@ -69,52 +61,55 @@ public final class NexusStrikeFx {
         double size;
         int dir;
         long seed;
+        Vec3 rp1;
+        Vec3 rp2;
+        Vec3 rctr;
+        List<Seeker> seekers = new ArrayList<>();
     }
 
-    // ================================================================== tetikleme
+    /** Energy Ring'den ayrilip hedefe giden kucuk kristal parca (yalnizca gorsel; hasar NexusCombo'da). */
+    private static final class Seeker {
+        int targetId;
+        int delay;
+        int flight;
+        int spike;
+        int kind;
+        double side;
+        double lift;
+        Vec3 out;
+        double sx;
+        double sy;
+        double sz;
+        double tx;
+        double ty;
+        double tz;
+        double gx;
+        double gy;
+        double gz;
+        double jx;
+        double jy;
+        double jz;
+    }
 
-    /** Kilic savruldu (istemci). NexusSwordItem.onEntitySwing'den cagrilir; uzaktaki oyuncularin savurusu da gelir. */
-    public static void onSwing(LivingEntity entity) {
-        Level level = entity.level();
-        if (!level.isClientSide || ACTIVE.size() >= MAX_ACTIVE) {
+    private static final int IMPACT_TICKS = 7;
+
+    // ================================================================== baslatma (sunucudan gelen paket)
+
+    /** Sunucu bir sol tik efekti bildirdi: tur, odak noktasi ve (Ring icin) hedefi arayan parcalarin plani. */
+    public static void spawn(StrikeFxPacket m) {
+        Level level = Minecraft.getInstance().level;
+        if (level == null || ACTIVE.size() >= MAX_ACTIVE) {
             return;
         }
-        long now = level.getGameTime();
-        if (isAbilitySwing(entity, now)) {
+        Vec3 look = new Vec3(m.lx, m.ly, m.lz);
+        if (look.lengthSqr() < 1.0E-6) {
             return;
         }
-        long[] last = LAST.get(entity.getId());
-        if (last != null && now - last[0] < 4L) {
-            return; // ayni savurus iki kez haber verilmis olabilir
-        }
-        int type = last == null ? level.random.nextInt(3) : (int) ((last[1] + 1 + level.random.nextInt(2)) % 3);
-        if (LAST.size() > 48) {
-            LAST.clear();
-        }
-        LAST.put(entity.getId(), new long[] {now, type});
-
-        Vec3 eye = entity.getEyePosition();
-        Vec3 look = entity.getLookAngle().normalize();
+        look = look.normalize();
         Fx fx = new Fx();
-        fx.type = type;
-        fx.size = 1.0;
-        Entity target = findTarget(entity, eye, look);
-        if (target != null) {
-            fx.focus = target.getBoundingBox().getCenter();
-            fx.size = Math.max(0.85, Math.min(1.5, Math.max(target.getBbWidth(), target.getBbHeight() * 0.5)));
-        } else {
-            Vec3 far = eye.add(look.scale(3.4));
-            BlockHitResult hit = level.clip(new ClipContext(eye, far, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
-            if (hit.getType() == HitResult.Type.BLOCK) {
-                fx.focus = hit.getLocation().subtract(look.scale(0.45));
-            } else {
-                fx.focus = eye.add(look.scale(2.7)).add(0.0, -0.2, 0.0);
-            }
-        }
-        double gap = fx.focus.distanceTo(eye);
-        if (gap < 1.8) {
-            fx.focus = fx.focus.add(look.scale(1.8 - gap)); // dipteki hedefte efekt kameranin icine dusmesin
-        }
+        fx.type = Math.max(0, Math.min(2, m.type));
+        fx.focus = new Vec3(m.fx, m.fy, m.fz);
+        fx.size = Math.max(0.5, Math.min(2.0, m.size));
         fx.fwd = look;
         Vec3 right = look.cross(new Vec3(0.0, 1.0, 0.0));
         if (right.lengthSqr() < 1.0E-4) {
@@ -122,58 +117,87 @@ public final class NexusStrikeFx {
         }
         fx.right = right.normalize();
         fx.up = fx.right.cross(look).normalize();
-        fx.start = now;
-        fx.life = LIFE[type];
-        fx.dir = level.random.nextBoolean() ? 1 : -1;
-        fx.roll = Math.toRadians((18.0 + level.random.nextDouble() * 28.0) * (level.random.nextBoolean() ? 1.0 : -1.0));
-        fx.tilt = Math.toRadians((level.random.nextDouble() - 0.5) * 40.0);
-        fx.seed = level.random.nextLong();
+        fx.start = level.getGameTime();
+        fx.life = LIFE[fx.type];
+        Random r = new Random(m.seed);
+        fx.dir = r.nextBoolean() ? 1 : -1;
+        fx.roll = Math.toRadians((18.0 + r.nextDouble() * 28.0) * (r.nextBoolean() ? 1.0 : -1.0));
+        fx.tilt = Math.toRadians((r.nextDouble() - 0.5) * 40.0);
+        fx.seed = m.seed;
+        if (fx.type == 2) {
+            ringFrame(fx);
+            if (!m.shards.isEmpty()) {
+                buildSeekers(fx, m);
+            }
+        }
         ACTIVE.add(fx);
     }
 
-    /** Bakis dogrultusundaki en yakin canli varlik (yakin dovus menzili). */
-    private static Entity findTarget(LivingEntity self, Vec3 eye, Vec3 look) {
-        double reach = 4.2;
-        Vec3 end = eye.add(look.scale(reach));
-        AABB box = self.getBoundingBox().expandTowards(look.scale(reach)).inflate(1.0);
-        Entity best = null;
-        double bestD = reach * reach;
-        for (Entity e : self.level().getEntities(self, box, t -> t instanceof LivingEntity && t.isAlive() && !t.isSpectator())) {
-            AABB bb = e.getBoundingBox().inflate(0.2);
-            if (bb.contains(eye)) {
-                return e;
-            }
-            java.util.Optional<Vec3> hit = bb.clip(eye, end);
-            if (hit.isPresent()) {
-                double d = eye.distanceToSqr(hit.get());
-                if (d < bestD) {
-                    bestD = d;
-                    best = e;
-                }
-            }
-        }
-        return best;
+    /** Energy Ring'in yataya yakin, hafif egik duzlemi ve merkezi. */
+    private static void ringFrame(Fx fx) {
+        Vec3 hf = new Vec3(fx.fwd.x, 0.0, fx.fwd.z);
+        hf = hf.lengthSqr() < 1.0E-4 ? fx.up : hf.normalize();
+        Vec3 hr = hf.cross(new Vec3(0.0, 1.0, 0.0));
+        hr = hr.lengthSqr() < 1.0E-4 ? fx.right : hr.normalize();
+        double tilt = 0.18 * fx.dir;
+        fx.rp1 = hr;
+        fx.rp2 = hf.scale(Math.cos(tilt)).add(new Vec3(0.0, Math.sin(tilt), 0.0));
+        fx.rctr = fx.focus.add(0.0, -0.1 * fx.size, 0.0);
     }
 
-    /** Bu savurus Z (Nexus Slash) ya da sag tik dalgasi icin mi? O zaman sol tik efekti cikmaz. */
-    private static boolean isAbilitySwing(LivingEntity e, long now) {
-        Minecraft mc = Minecraft.getInstance();
-        if (e == mc.player) {
-            if (now - SwordState.lastCastTick <= 3L) {
-                return true;
+    /**
+     * Hedefi arayan parcalari kurar: her parca halkanin kenarindaki bir sivri parcadan (12 taneden biri) ayrilir;
+     * sunucunun verdigi gecikme ve ucus suresine gore hedefe gider. Sunucu hasari ayni varis tikinde uygular.
+     */
+    private static void buildSeekers(Fx fx, StrikeFxPacket m) {
+        int n = m.shards.size();
+        double[] jit = new double[12];
+        Random pre = new Random(fx.seed);
+        for (int i = 0; i < 12; i++) {   // drawRing'deki sivri parca sapmalariyla ayni sira
+            jit[i] = pre.nextDouble();
+            pre.nextDouble();
+            pre.nextDouble();
+        }
+        Random sr = new Random(fx.seed ^ 0x2545F4914F6CDD1DL);
+        int maxEnd = 0;
+        for (int j = 0; j < n; j++) {
+            StrikeFxPacket.Shard sh = m.shards.get(j);
+            Seeker s = new Seeker();
+            s.targetId = sh.targetId;
+            s.delay = sh.delay;
+            s.flight = Math.max(1, sh.flight);
+            s.spike = Math.min(11, (j * 12) / n);
+            double ang = (s.spike / 12.0) * Math.PI * 2.0 + (jit[s.spike] - 0.5) * 0.25;
+            double pr = Math.min(1.0, s.delay / (double) LIFE[2]);
+            double rad = (0.35 + (1.55 - 0.35) * easeOut(pr / 0.7)) * fx.size;
+            Vec3 radial = fx.rp1.scale(Math.cos(ang)).add(fx.rp2.scale(Math.sin(ang)));
+            s.out = radial;
+            Vec3 base = fx.rctr.add(radial.scale(rad * 0.98));
+            s.sx = base.x;
+            s.sy = base.y;
+            s.sz = base.z;
+            s.side = (j % 2 == 0 ? 1.0 : -1.0) * (0.45 + 0.55 * sr.nextDouble());
+            s.lift = sr.nextDouble();
+            s.kind = j % 3;
+            s.jx = (sr.nextDouble() - 0.5) * 0.35;
+            s.jy = (sr.nextDouble() - 0.5) * 0.5;
+            s.jz = (sr.nextDouble() - 0.5) * 0.35;
+            if (sh.targetId >= 0) {
+                s.gx = sh.tx + s.jx;
+                s.gy = sh.ty + s.jy;
+                s.gz = sh.tz + s.jz;
+            } else {   // hedef yok: parca disa dogru yukselip dagilir
+                s.gx = base.x + radial.x * 2.6 * fx.size;
+                s.gy = base.y + 1.3;
+                s.gz = base.z + radial.z * 2.6 * fx.size;
             }
-            if (SwordState.zLastStart >= 0L && now - SwordState.zLastStart <= SwordState.zWindup + 12L) {
-                return true;
-            }
+            s.tx = s.gx;
+            s.ty = s.gy;
+            s.tz = s.gz;
+            fx.seekers.add(s);
+            maxEnd = Math.max(maxEnd, s.delay + s.flight);
         }
-        if (SwordState.abilityActive(e.getId(), now)) {
-            return true;
-        }
-        AABB box = e.getBoundingBox().inflate(2.5);
-        if (!e.level().getEntitiesOfClass(NexusWaveEntity.class, box, w -> w.tickCount <= 4).isEmpty()) {
-            return true;
-        }
-        return !e.level().getEntitiesOfClass(NexusSlashEntity.class, box, s -> s.tickCount <= 4).isEmpty();
+        fx.life = Math.max(LIFE[2], maxEnd + IMPACT_TICKS + 1);
     }
 
     @SubscribeEvent
@@ -268,11 +292,11 @@ public final class NexusStrikeFx {
 
         for (Fx fx : ACTIVE) {
             double age = Math.max(0.0, now - fx.start);
-            double p = Math.min(1.0, age / fx.life);
+            double p = Math.min(1.0, age / LIFE[fx.type]);   // halka animasyonu parcalar uzasa da ayni hizda akar
             switch (fx.type) {
                 case 0 -> drawCircular(fx, p);
                 case 1 -> drawCross(fx, p);
-                default -> drawRing(fx, p);
+                default -> drawRing(fx, p, age);
             }
         }
 
@@ -555,17 +579,13 @@ public final class NexusStrikeFx {
 
     // ================================================================== 2: ENERGY RING
 
-    private static void drawRing(Fx fx, double p) {
+    private static void drawRing(Fx fx, double p, double age) {
         Random rnd = new Random(fx.seed);
         double size = fx.size;
-        Vec3 hf = new Vec3(fx.fwd.x, 0.0, fx.fwd.z);
-        hf = hf.lengthSqr() < 1.0E-4 ? fx.up : hf.normalize();
-        Vec3 hr = hf.cross(new Vec3(0.0, 1.0, 0.0));
-        hr = hr.lengthSqr() < 1.0E-4 ? fx.right : hr.normalize();
-        double tilt = 0.18 * fx.dir;
-        Vec3 p1 = hr;
-        Vec3 p2 = hf.scale(Math.cos(tilt)).add(new Vec3(0.0, Math.sin(tilt), 0.0));
-        Vec3 ctr = fx.focus.add(0.0, -0.1 * size, 0.0);
+        Vec3 hr = fx.rp1;
+        Vec3 p1 = fx.rp1;
+        Vec3 p2 = fx.rp2;
+        Vec3 ctr = fx.rctr;
         float alpha = fade(p, 0.55);
 
         // iki ters donen sarmal halka
@@ -585,20 +605,27 @@ public final class NexusStrikeFx {
             int n = fillArc(ctr, p1, p2, rad, rad, aTail, ha, 34);
             layers(n, (k == 0 ? 0.11 : 0.075) * size * (1.0 - 0.4 * pk), alpha, true);
         }
-        // dis halkanin kenarinda sivri kristal parcalar
+        // dis halkanin kenarinda sivri kristal parcalar (hedefi arayan parcalar kendi sivrisinden ayrilir)
         double rA = (0.35 * size) + (1.55 * size - 0.35 * size) * easeOut(p / 0.7);
         double grow = easeOut((p - 0.12) / 0.2);
         for (int i = 0; i < 12; i++) {
             double ang = (i / 12.0) * Math.PI * 2.0 + (rnd.nextDouble() - 0.5) * 0.25;
             double lenR = 0.45 + rnd.nextDouble() * 0.4;
             double wR = 0.7 + rnd.nextDouble() * 0.5;
-            if (grow <= 0.0) {
+            float hide = 1.0F;
+            for (Seeker s : fx.seekers) {
+                if (s.spike == i) {
+                    hide = Math.min(hide, (float) (1.0 - clamp01((age - (s.delay - 0.3)) / 1.0)));
+                }
+            }
+            if (grow <= 0.0 || hide <= 0.0F) {
                 continue;
             }
             Vec3 radial = p1.scale(Math.cos(ang)).add(p2.scale(Math.sin(ang)));
             Vec3 base = ctr.add(radial.scale(rA * 0.98));
             Vec3 d = radial.scale(0.57).add(new Vec3(0.0, 0.82, 0.0)).normalize();
-            shard(BODY, base, d.x, d.y, d.z, lenR * size * grow, 0.10 * size * wR, 1.0F, 1.0F, 1.0F, (float) grow * fade(p, 0.6));
+            shard(BODY, base, d.x, d.y, d.z, lenR * size * grow, 0.10 * size * wR, 1.0F, 1.0F, 1.0F,
+                    (float) grow * fade(p, 0.6) * hide);
         }
         // merkezde yukari yukselen isik sutunlari + koyu sivri parcalar
         double col = easeOut(p / 0.25);
@@ -635,6 +662,175 @@ public final class NexusStrikeFx {
             float inten = (float) Math.sin(Math.PI * q);
             flash(ctr, size * 2.0 * (0.5 + 0.8 * q), 0.0, 0.95F, 0.8F, 1.0F, inten);
             flash(ctr, size * 1.2 * (0.5 + 0.8 * q), Math.PI / 4.0, 1.0F, 1.0F, 1.0F, inten * 0.9F);
+        }
+        if (!fx.seekers.isEmpty()) {
+            drawSeekers(fx, age);
+        }
+    }
+
+    // ================================================================== hedefi arayan parcalar
+
+    private static final double[] B0 = new double[3];
+    private static final double[] B1 = new double[3];
+    private static final double[] B2 = new double[3];
+    private static final double[] B3 = new double[3];
+
+    private static void bez(double t, double[] out) {
+        double u = 1.0 - t;
+        double a = u * u * u;
+        double b = 3.0 * u * u * t;
+        double c = 3.0 * u * t * t;
+        double d = t * t * t;
+        for (int i = 0; i < 3; i++) {
+            out[i] = a * B0[i] + b * B1[i] + c * B2[i] + d * B3[i];
+        }
+    }
+
+    private static double smooth(double x) {
+        double c = clamp01(x);
+        return c * c * (3.0 - 2.0 * c);
+    }
+
+    private static void drawSeekers(Fx fx, double age) {
+        Level level = Minecraft.getInstance().level;
+        if (level == null) {
+            return;
+        }
+        for (Seeker s : fx.seekers) {
+            if (s.targetId >= 0) {
+                Entity e = level.getEntity(s.targetId);
+                if (e != null && e.isAlive()) {
+                    Vec3 c = e.getBoundingBox().getCenter();
+                    s.gx = c.x + s.jx * Math.max(0.6, e.getBbWidth());
+                    s.gy = c.y + s.jy * e.getBbHeight() * 0.6;
+                    s.gz = c.z + s.jz * Math.max(0.6, e.getBbWidth());
+                }
+                // hedef sicrasa bile parca ani yon degistirmesin: yumusak takip
+                s.tx += (s.gx - s.tx) * 0.35;
+                s.ty += (s.gy - s.ty) * 0.35;
+                s.tz += (s.gz - s.tz) * 0.35;
+            }
+            double u = (age - s.delay) / s.flight;
+            if (u < 0.0) {
+                continue;
+            }
+            if (u < 1.0) {
+                flightShard(fx, s, age, u);
+            } else {
+                impact(fx, s, age - s.delay - s.flight);
+            }
+        }
+    }
+
+    /** Uctaki parca: halkadan disa-yukari cikip hedefe yanal bir yayla yaklasan kavisli yol, arkasinda iz. */
+    private static void flightShard(Fx fx, Seeker s, double age, double u) {
+        double sc = 0.85 + 0.15 * fx.size;
+        double px = -s.out.z;
+        double pz = s.out.x;
+        double pl = Math.sqrt(px * px + pz * pz);
+        if (pl < 1.0E-6) {
+            px = 1.0;
+            pz = 0.0;
+            pl = 1.0;
+        }
+        px /= pl;
+        pz /= pl;
+        B0[0] = s.sx;
+        B0[1] = s.sy;
+        B0[2] = s.sz;
+        B1[0] = s.sx + s.out.x * 0.8 * fx.size + px * s.side * 0.9;
+        B1[1] = s.sy + s.out.y * 0.8 * fx.size + 0.5 + 0.5 * s.lift;
+        B1[2] = s.sz + s.out.z * 0.8 * fx.size + pz * s.side * 0.9;
+        double dx = s.tx - s.sx;
+        double dy = s.ty - s.sy;
+        double dz = s.tz - s.sz;
+        B2[0] = s.tx - dx * 0.30 - px * s.side * 0.6;
+        B2[1] = s.ty - dy * 0.30 + 0.35 * s.lift;
+        B2[2] = s.tz - dz * 0.30 - pz * s.side * 0.6;
+        B3[0] = s.tx;
+        B3[1] = s.ty;
+        B3[2] = s.tz;
+
+        double fadeIn = clamp01(age - s.delay);
+        float a = (float) (fadeIn * (s.targetId >= 0 ? 1.0 : 1.0 - u * u));
+        double[] pt = new double[3];
+        int n = 7;
+        for (int k = 0; k < n; k++) {
+            double tu = clamp01((age - 0.5 * k - s.delay) / s.flight);
+            bez(smooth(tu), pt);
+            PX[k] = pt[0];
+            PY[k] = pt[1];
+            PZ[k] = pt[2];
+            double f = 1.0 - k / (double) (n - 1);
+            PW0[k] = (float) Math.pow(f, 0.9);
+            PA[k] = (float) Math.pow(f, 0.7);
+        }
+        double w = 0.06 * sc;
+        switch (s.kind) {
+            case 0 -> {
+                ribbon(GLOW, n, w * 1.1, 0.60F, 0.20F, 1.0F, a * 0.9F);
+                ribbon(GLOW, n, w * 0.4, 1.0F, 0.9F, 1.0F, a);
+            }
+            case 1 -> {
+                ribbon(GLOW, n, w, 0.95F, 0.85F, 1.0F, a * 0.95F);
+                ribbon(GLOW, n, w * 0.35, 1.0F, 1.0F, 1.0F, a);
+            }
+            default -> {
+                ribbon(DARK, n, w * 1.5, 0.11F, 0.02F, 0.24F, a * 0.9F);
+                ribbon(GLOW, n, w * 0.5, 0.55F, 0.20F, 0.95F, a * 0.8F);
+            }
+        }
+        // govde: hareket yonune bakan kucuk kristal
+        bez(smooth(u), pt);
+        Vec3 head = new Vec3(pt[0], pt[1], pt[2]);
+        double[] nx = new double[3];
+        double[] pv = new double[3];
+        bez(smooth(Math.min(1.0, u + 0.04)), nx);
+        bez(smooth(Math.max(0.0, u - 0.04)), pv);
+        Vec3 d = new Vec3(nx[0] - pv[0], nx[1] - pv[1], nx[2] - pv[2]);
+        d = d.lengthSqr() < 1.0E-9 ? s.out : d.normalize();
+        double len = 0.36 * sc;
+        double wid = 0.075 * sc;
+        Vec3 base = head.subtract(d.scale(len * 0.85));
+        switch (s.kind) {
+            case 0 -> shard(SPARK, base, d.x, d.y, d.z, len, wid, 0.75F, 0.40F, 1.0F, a);
+            case 1 -> shard(SPARK, base, d.x, d.y, d.z, len, wid, 1.0F, 0.95F, 1.0F, a);
+            default -> shard(BODY, base, d.x, d.y, d.z, len, wid * 1.1, 1.0F, 1.0F, 1.0F, a);
+        }
+        flash(head, 0.2 * sc, u * 6.0, s.kind == 1 ? 1.0F : 0.8F, s.kind == 1 ? 0.95F : 0.55F, 1.0F, a * 0.7F);
+    }
+
+    /** Parca hedefe ulasti: kisa, kucuk ama belirgin enerji carpmasi (parlama, halka, capraz kesikler, kivilcimlar). */
+    private static void impact(Fx fx, Seeker s, double t) {
+        if (s.targetId < 0 || t < 0.0 || t >= IMPACT_TICKS) {
+            return;
+        }
+        double q = t / IMPACT_TICKS;
+        double sc = 0.85 + 0.15 * fx.size;
+        Vec3 c = new Vec3(s.tx, s.ty, s.tz);
+        Vec3 lv = new Vec3(lx, ly, lz);
+        Vec3 uv = new Vec3(ux, uy, uz);
+        float fa = (float) Math.pow(1.0 - q, 1.2);
+        flash(c, 0.95 * sc * (0.45 + 0.9 * easeOut(q * 2.0)), 0.0, 1.0F, 0.85F, 1.0F, fa);
+        flash(c, 0.55 * sc * (0.5 + 0.8 * easeOut(q * 2.0)), Math.PI / 4.0, 1.0F, 1.0F, 1.0F, fa * 0.9F);
+        double r = (0.12 + 0.62 * easeOut(q)) * sc;
+        int n = fillArc(c, lv, uv, r, r, 0.0, Math.PI * 2.0, 18);
+        layers(n, (0.012 + 0.04 * (1.0 - q)) * sc, fa, false);
+        double phi = s.side * 0.9 + 0.4;
+        for (int k = 0; k < 2; k++) {
+            double a = phi + k * 1.25;
+            Vec3 d = lv.scale(Math.cos(a)).add(uv.scale(Math.sin(a)));
+            Vec3 pp = lv.scale(-Math.sin(a)).add(uv.scale(Math.cos(a)));
+            int m = fillLine(c, d, pp, 0.6 * sc * (0.55 + 0.6 * easeOut(q * 1.6)), -1.0, 1.0, 0.0, 10);
+            layers(m, (0.008 + 0.026 * (1.0 - q)) * sc, fa, false);
+        }
+        for (int i = 0; i < 6; i++) {
+            double a = i * (Math.PI / 3.0) + s.side * 0.8;
+            Vec3 d = lv.scale(Math.cos(a)).add(uv.scale(Math.sin(a)));
+            Vec3 pos = c.add(d.scale((0.18 + 0.55 * easeOut(q)) * sc));
+            boolean white = i % 2 == 0;
+            shard(SPARK, pos, d.x, d.y, d.z, 0.22 * sc * (1.0 - 0.5 * q), 0.035 * sc, white ? 1.0F : 0.7F,
+                    white ? 0.95F : 0.35F, 1.0F, fa);
         }
     }
 }

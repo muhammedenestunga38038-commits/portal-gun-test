@@ -7,6 +7,7 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -41,6 +42,9 @@ public class NexusSwordItem extends SwordItem {
             NexusWaveEntity.cast(serverLevel, player);
             player.getCooldowns().addCooldown(this, NexusConfig.waveCooldownTicks());
             stack.hurtAndBreak(2, player, p -> p.broadcastBreakEvent(hand));
+            if (player instanceof ServerPlayer sp) {
+                NexusCombo.markAbility(sp); // bu savurma sol tik kombosuna sayilmaz
+            }
             player.swing(hand, true);
         } else {
             SwordState.cast(level.getGameTime()); // sadece animasyon
@@ -49,17 +53,18 @@ public class NexusSwordItem extends SwordItem {
     }
 
     /**
-     * Savurma: istemcide anime tarzi kesis efekti (NexusStrikeFx; Z ve sag tik savurmalarinda uretilmez),
-     * sunucuda savurma sesi. (Baskalarinin savurusu da burada tetiklenir.)
+     * Savurma (sunucu): savurma sesi ve sol tik kombosu (NexusCombo: Circular -> Cross -> Energy Ring). Anime kesis
+     * efektleri sunucudan gelen paketle gosterilir (NexusStrikeFx); Z ve sag tik savurmalari kombo disinda kalir.
      */
     @Override
     public boolean onEntitySwing(ItemStack stack, LivingEntity entity) {
         Level level = entity.level();
-        if (level.isClientSide) {
-            NexusStrikeFx.onSwing(entity);
-        } else {
+        if (!level.isClientSide) {
             level.playSound(null, entity.getX(), entity.getY(), entity.getZ(), ModSounds.NEXUS_SWING.get(),
                     SoundSource.PLAYERS, 0.8F, 0.92F + level.random.nextFloat() * 0.16F);
+            if (entity instanceof ServerPlayer player) {
+                NexusCombo.onAttackSwing(player);
+            }
         }
         return false;
     }

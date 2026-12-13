@@ -21,6 +21,11 @@ public final class NexusConfig {
     public static final ForgeConfigSpec.DoubleValue SLASH_WIDTH;
     public static final ForgeConfigSpec.DoubleValue SLASH_KNOCKBACK;
     public static final ForgeConfigSpec.DoubleValue SLASH_IMPACT_RADIUS;
+    // Sol tik kombosu - 3. saldiri: Energy Ring'in hedefi arayan kristal parcalari
+    public static final ForgeConfigSpec.IntValue RING_SHARD_COUNT;
+    public static final ForgeConfigSpec.DoubleValue RING_TOTAL_DAMAGE;
+    public static final ForgeConfigSpec.DoubleValue RING_SEEK_RADIUS;
+    public static final ForgeConfigSpec.IntValue RING_COOLDOWN_TICKS;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -51,6 +56,16 @@ public final class NexusConfig {
                 .defineInRange("slashKnockback", 1.2, 0.0, 5.0);
         SLASH_IMPACT_RADIUS = b.comment("Carpisma noktasindaki patlamanin yaricapi (blok); patlama hasari slashDamage'in %60'idir.")
                 .defineInRange("slashImpactRadius", 3.5, 0.5, 12.0);
+        b.pop();
+        b.push("nexus_ring");
+        RING_SHARD_COUNT = b.comment("Energy Ring'den cikan hedefi arayan kristal parca sayisi.")
+                .defineInRange("ringShardCount", 6, 1, 12);
+        RING_TOTAL_DAMAGE = b.comment("Parcalarin TOPLAM hasari (parca sayisina bolunur; 2.0 = 1 kalp). Normal vurusa eklenir, hedefler arasinda paylasilir.")
+                .defineInRange("ringTotalDamage", 6.0, 0.0, 1000.0);
+        RING_SEEK_RADIUS = b.comment("Parcalarin dusman aradigi yaricap (blok), halkanin merkezinden olculur.")
+                .defineInRange("ringSeekRadius", 8.0, 1.0, 24.0);
+        RING_COOLDOWN_TICKS = b.comment("Iki Energy Ring hasari arasindaki en kisa sure (tik). Hizli tiklayarak hasar kasilmasini engeller.")
+                .defineInRange("ringCooldownTicks", 30, 0, 400);
         b.pop();
         SPEC = b.build();
     }
@@ -111,7 +126,7 @@ public final class NexusConfig {
         try {
             return SLASH_COOLDOWN_TICKS.get();
         } catch (IllegalStateException e) {
-            return 240;
+            return 200;
         }
     }
 
@@ -152,6 +167,38 @@ public final class NexusConfig {
             return SLASH_IMPACT_RADIUS.get();
         } catch (IllegalStateException e) {
             return 3.5;
+        }
+    }
+
+    public static int ringShardCount() {
+        try {
+            return RING_SHARD_COUNT.get();
+        } catch (IllegalStateException e) {
+            return 6;
+        }
+    }
+
+    public static double ringTotalDamage() {
+        try {
+            return RING_TOTAL_DAMAGE.get();
+        } catch (IllegalStateException e) {
+            return 6.0;
+        }
+    }
+
+    public static double ringSeekRadius() {
+        try {
+            return RING_SEEK_RADIUS.get();
+        } catch (IllegalStateException e) {
+            return 8.0;
+        }
+    }
+
+    public static int ringCooldownTicks() {
+        try {
+            return RING_COOLDOWN_TICKS.get();
+        } catch (IllegalStateException e) {
+            return 30;
         }
     }
 }
