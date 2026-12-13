@@ -6,17 +6,23 @@ import com.mojang.math.Axis;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 /**
  * Nexus Sword (v6): siyah / koyu mor, tirtikli, parlak damarli anime kilici.
@@ -54,6 +60,11 @@ public class NexusSwordRenderer extends BlockEntityWithoutLevelRenderer {
     private static final float PIVOT = 12.0F;      // eldeyken yerel x ekseninin model merkezine oturdugu nokta
     private static final float CENTER = 17.6F;     // envanter/yer/cerceve icin kilicin ortasi
     private static final float CRYSTAL_X = 13.0F;  // buyuk kristalin merkezi
+
+    // Birinci sahista kilici tutan el/kol (vanilla esyalarda kol cizilmez). false yaparsaniz kol cizilmez.
+    private static final boolean SHOW_FIRST_PERSON_HAND = true;
+    private static final float HAND_SCALE = 0.7F;      // kol kalinligi (1.0 = oyuncunun gercek kolu)
+    private static final float HAND_STRETCH = 1.9F;    // kol boyu uzatmasi: omuz ucu ekranin disinda kalsin
 
     // ---- sabit geometri: dortgen listeleri (her biri 16 sayi: 4 kose xyz, normal xyz, palet hucresi)
     private static final List<float[]> SOLID = new ArrayList<>();
@@ -226,6 +237,7 @@ public class NexusSwordRenderer extends BlockEntityWithoutLevelRenderer {
         // ---------------- 1) kati geometri (dunya isigi)
         VertexConsumer solid = buffer.getBuffer(RenderType.entityCutoutNoCull(PALETTE));
         PoseStack.Pose pose = ps.last();
+        Matrix4f toView = first ? new Matrix4f(pose.pose()) : null;   // yerel -> kamera uzayi (el yerlesimi icin)
         drawQuads(solid, pose, SOLID, light, 1F, 1F, 1F, 1F);
         if (detail) {
             drawQuads(solid, pose, DSOLID, light, 1F, 1F, 1F, 1F);
@@ -282,6 +294,42 @@ public class NexusSwordRenderer extends BlockEntityWithoutLevelRenderer {
         }
 
         ps.popPose();
+
+        // birinci sahis: kabzayi saran el ve kol (kilic cizimi bittikten sonra, ayri bir poz yigininda)
+        if (toView != null && SHOW_FIRST_PERSON_HAND) {
+            renderHand(toView, buffer, light, ctx == ItemDisplayContext.FIRST_PERSON_LEFT_HAND);
+        }
+    }
+
+    /**
+     * Oyuncunun kolunu kilicin kabzasina oturtur: yumruk kabzanin ortasinda, on kol sag-alt kosenin disindan gelir.
+     * Konum, kilicin o anki (display + sallanma dahil) matrisinden hesaplanir; boylece display degerleri
+     * degisse ya da kilic sallansa da el kabzada kalir.
+     */
+    private static void renderHand(Matrix4f toView, MultiBufferSource buffer, int light, boolean left) {
+        Minecraft mc = Minecraft.getInstance();
+        AbstractClientPlayer player = mc.player;
+        if (player == null || player.isInvisible()) {
+            return;
+        }
+        EntityRenderer<?> renderer = mc.getEntityRenderDispatcher().getRenderer(player);
+        if (!(renderer instanceof PlayerRenderer playerRenderer)) {
+            return;
+        }
+        Vector3f hand = toView.transformPosition(GRIP_X, 0.0F, 0.0F, new Vector3f());
+        // omuzdan ele yon (kamera uzayi): one ve hafif yukari; omuz sag-altta/geride
+        Vector3f dir = new Vector3f(left ? 0.22F : -0.22F, 0.28F, -0.93F).normalize();
+        Quaternionf rot = new Quaternionf().rotateTo(0.0F, 1.0F, 0.0F, dir.x, dir.y, dir.z);
+        PoseStack arm = new PoseStack();
+        arm.translate(hand.x, hand.y, hand.z);
+        arm.mulPose(rot);
+        arm.scale(HAND_SCALE, HAND_SCALE * HAND_STRETCH, HAND_SCALE);
+        arm.translate(left ? -0.375F : 0.375F, -0.625F, 0.0F);   // yumrugun ortasi kabzanin uzerine gelsin
+        if (left) {
+            playerRenderer.renderLeftHand(arm, buffer, light, player);
+        } else {
+            playerRenderer.renderRightHand(arm, buffer, light, player);
+        }
     }
 
     // ------------------------------------------------------------------ canli parca yardimcilari

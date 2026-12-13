@@ -91,6 +91,9 @@ NEXUS SWORD (v6)
     kalsin diye yalnizca konum ve olcek kucuk olcude ayarlandi. Ucuncu sahista kilic buyutuldu. Ayarlar
     assets/portalgun/models/item/nexus_sword.json "display" icinde: firstperson_* (1. sahis) ve thirdperson_*
     (3. sahis) birbirinden bagimsiz. scale = boyut, translation = konum, rotation = aci.
+    Birinci sahista kabzayi saran el ve kol da cizilir (NexusSwordRenderer.renderHand; vanilla esyalarda kol
+    gorunmez). Kol kilicin o anki matrisinden hesaplanir, sallanirken kabzada kalir. Istemezseniz
+    NexusSwordRenderer.SHOW_FIRST_PERSON_HAND = false yapin; kalinlik/boy HAND_SCALE ve HAND_STRETCH ile.
   Sesler: assets/portalgun/sounds/nexus_*.ogg (sentezlenmis, ozel)
 
 NEXUS SLASH (Z) VE HUD
