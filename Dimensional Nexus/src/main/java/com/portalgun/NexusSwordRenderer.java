@@ -63,8 +63,9 @@ public class NexusSwordRenderer extends BlockEntityWithoutLevelRenderer {
 
     // Birinci sahista kilici tutan el/kol (vanilla esyalarda kol cizilmez). false yaparsaniz kol cizilmez.
     private static final boolean SHOW_FIRST_PERSON_HAND = true;
-    private static final float HAND_SCALE = 0.7F;      // kol kalinligi (1.0 = oyuncunun gercek kolu)
-    private static final float HAND_STRETCH = 1.9F;    // kol boyu uzatmasi: omuz ucu ekranin disinda kalsin
+    private static final float HAND_SCALE = 0.55F;     // el/kol kalinligi (1.0 = oyuncunun gercek kolu)
+    private static final float HAND_STRETCH = 1.25F;   // kol boyu uzatmasi: omuz ucu ekranin disinda kalsin (el uzamasin diye az)
+    private static final float HAND_FORWARD = 0.10F;   // yumruk kabzanin KAMERAYA bakan yaninda dursun: kabza avucun icinden gecsin
 
     // ---- sabit geometri: dortgen listeleri (her biri 16 sayi: 4 kose xyz, normal xyz, palet hucresi)
     private static final List<float[]> SOLID = new ArrayList<>();
@@ -302,7 +303,8 @@ public class NexusSwordRenderer extends BlockEntityWithoutLevelRenderer {
     }
 
     /**
-     * Oyuncunun kolunu kilicin kabzasina oturtur: yumruk kabzanin ortasinda, on kol sag-alt kosenin disindan gelir.
+     * Oyuncunun kolunu kilicin kabzasina oturtur: kucuk bir yumruk kabzanin ortasini sarar (kabza yumrugun icinden
+     * gecer; ustte siperlik ve kristal, altta topuz gorunur), on kol sag-alt kosenin disindan gelir.
      * Konum, kilicin o anki (display + sallanma dahil) matrisinden hesaplanir; boylece display degerleri
      * degisse ya da kilic sallansa da el kabzada kalir.
      */
@@ -317,11 +319,11 @@ public class NexusSwordRenderer extends BlockEntityWithoutLevelRenderer {
             return;
         }
         Vector3f hand = toView.transformPosition(GRIP_X, 0.0F, 0.0F, new Vector3f());
-        // omuzdan ele yon (kamera uzayi): one ve hafif yukari; omuz sag-altta/geride
-        Vector3f dir = new Vector3f(left ? 0.22F : -0.22F, 0.28F, -0.93F).normalize();
+        // omuzdan ele yon (kamera uzayi): sol-ust ve one; omuz sag-altta/geride (ekranin altindan cikar)
+        Vector3f dir = new Vector3f(left ? 0.55F : -0.55F, 0.62F, -0.56F).normalize();
         Quaternionf rot = new Quaternionf().rotateTo(0.0F, 1.0F, 0.0F, dir.x, dir.y, dir.z);
         PoseStack arm = new PoseStack();
-        arm.translate(hand.x, hand.y, hand.z);
+        arm.translate(hand.x, hand.y, hand.z + HAND_FORWARD);   // +z kameraya dogru
         arm.mulPose(rot);
         arm.scale(HAND_SCALE, HAND_SCALE * HAND_STRETCH, HAND_SCALE);
         arm.translate(left ? -0.375F : 0.375F, -0.625F, 0.0F);   // yumrugun ortasi kabzanin uzerine gelsin

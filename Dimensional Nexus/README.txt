@@ -92,8 +92,10 @@ NEXUS SWORD (v6)
     assets/portalgun/models/item/nexus_sword.json "display" icinde: firstperson_* (1. sahis) ve thirdperson_*
     (3. sahis) birbirinden bagimsiz. scale = boyut, translation = konum, rotation = aci.
     Birinci sahista kabzayi saran el ve kol da cizilir (NexusSwordRenderer.renderHand; vanilla esyalarda kol
-    gorunmez). Kol kilicin o anki matrisinden hesaplanir, sallanirken kabzada kalir. Istemezseniz
-    NexusSwordRenderer.SHOW_FIRST_PERSON_HAND = false yapin; kalinlik/boy HAND_SCALE ve HAND_STRETCH ile.
+    gorunmez). Kucuk bir yumruk kabzayi sarar, on kol sag alt kosenin disindan gelir; kol kilicin o anki
+    matrisinden hesaplanir, sallanirken kabzada kalir. Istemezseniz NexusSwordRenderer.SHOW_FIRST_PERSON_HAND =
+    false yapin. Ayarlar: HAND_SCALE (kalinlik), HAND_STRETCH (kol boyu), HAND_FORWARD (yumrugun kabzaya gore
+    kameraya dogru kaymasi; artinca kabza yumrugun arkasinda, azalinca onunde kalir).
   Sesler: assets/portalgun/sounds/nexus_*.ogg (sentezlenmis, ozel)
 
 NEXUS SLASH (Z) VE HUD
@@ -103,7 +105,7 @@ NEXUS SLASH (Z) VE HUD
   sunucudan gelen gercek sureyi gosterir. Bekleme bitmeden tekrar basilirsa sunucu istegi reddeder.
   Tuslar: Z, C, X, V (Ayarlar > Kontroller > "Dimensional Nexus"; yalnizca kilic elindeyken calisir,
   baska tusla cakisirsa Minecraft cakisma uyarisi verir). Su an yalnizca Z aktif; C, X, V gorunur ama kilitli.
-  HUD yalnizca Nexus Sword ana eldeyken cizilir: sol ustte baslik, sag ustte durum paneli, ust ortada yetenek
+  HUD yalnizca Nexus Sword ana eldeyken cizilir: sol ustte baslik, ust ortada yetenek
   afisi (yetenek kullanilinca), sol altta bildirim, alt ortada 4 yetenek paneli ve iki yaninda can/zirh/aclik
   cubuklari. Bu sirada vanilla kalp/zirh/aclik ve efekt simgeleri gizlenir; yaratici modda can/zirh/aclik
   gizli kalir, yetenek paneli gorunur. Tus etiketleri Kontroller'deki atamaya gore guncellenir.

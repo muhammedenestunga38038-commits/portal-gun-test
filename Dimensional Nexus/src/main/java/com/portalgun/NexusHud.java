@@ -17,7 +17,7 @@ import net.minecraftforge.client.gui.overlay.ForgeGui;
  * (can, zirh, aclik, yetenek bekleme sureleri, tus etiketleri). Tasarim "tasarim birimi" uzayinda cizilir ve
  * ekran boyutuna gore olceklenir; boylece farkli cozunurluk ve GUI olceklerinde bozulmaz.
  *
- * Yerlesim: sol ust = amblem + baslik, sag ust = durum paneli, ust orta = yetenek afisi (kullanilinca),
+ * Yerlesim: sol ust = amblem + baslik, ust orta = yetenek afisi (kullanilinca),
  * sol alt = bildirim, alt orta = 4 yetenek paneli (hotbar'in uzerinde), iki yanda can/zirh ve aclik cubuklari.
  */
 public final class NexusHud {
@@ -30,10 +30,8 @@ public final class NexusHud {
     private static final ResourceLocation SLOT = tex("slot");
     private static final ResourceLocation SLOT_ACTIVE = tex("slot_active");
     private static final ResourceLocation BANNER = tex("banner");
-    private static final ResourceLocation PANEL = tex("panel");
     private static final ResourceLocation TOAST = tex("toast");
     private static final ResourceLocation CHECK = tex("check");
-    private static final ResourceLocation SWORD_ICON = tex("sword_icon");
     private static final ResourceLocation BAR_BACK = tex("bar_back");
     private static final ResourceLocation BAR_FILL = tex("bar_fill");
     private static final ResourceLocation ICON_HEART = tex("icon_heart");
@@ -69,7 +67,6 @@ public final class NexusHud {
         RenderSystem.defaultBlendFunc();
 
         drawTitle(g, font);
-        drawStatusPanel(g, font, (int) dw);
         drawBanner(g, font, (int) dw, now);
 
         int barX = (int) ((dw - 164.0F) / 2.0F);
@@ -97,17 +94,6 @@ public final class NexusHud {
         text(g, font, title, 42, 17, 0xFFF0DEFF, 1.6F, false);
         g.fill(42, 36, 150, 37, 0xCCB050FF);
         g.fill(44, 38, 100, 39, 0x66B050FF);
-    }
-
-    // ------------------------------------------------------------------ sag ust: durum paneli
-
-    private static void drawStatusPanel(GuiGraphics g, Font font, int dw) {
-        int x = dw - 126;
-        int y = 6;
-        blit(g, PANEL, x, y, 120, 28, 480, 112);
-        blit(g, SWORD_ICON, x + 4, y + 4, 20, 20, 80, 80);
-        text(g, font, Component.translatable("item.portalgun.nexus_sword"), x + 28, y + 6, 0xFFFFFFFF, 0.9F, true);
-        text(g, font, Component.translatable("hud.portalgun.status_active", 1), x + 28, y + 16, 0xFFD9B8FF, 0.8F, true);
     }
 
     // ------------------------------------------------------------------ ust orta: yetenek afisi
