@@ -91,11 +91,11 @@ NEXUS SWORD (v6)
     kalsin diye yalnizca konum ve olcek kucuk olcude ayarlandi. Ucuncu sahista kilic buyutuldu. Ayarlar
     assets/portalgun/models/item/nexus_sword.json "display" icinde: firstperson_* (1. sahis) ve thirdperson_*
     (3. sahis) birbirinden bagimsiz. scale = boyut, translation = konum, rotation = aci.
-    Birinci sahista kabzayi saran el ve kol da cizilir (NexusSwordRenderer.renderHand; vanilla esyalarda kol
-    gorunmez). Kucuk bir yumruk kabzayi sarar, on kol sag alt kosenin disindan gelir; kol kilicin o anki
-    matrisinden hesaplanir, sallanirken kabzada kalir. Istemezseniz NexusSwordRenderer.SHOW_FIRST_PERSON_HAND =
-    false yapin. Ayarlar: HAND_SCALE (kalinlik), HAND_STRETCH (kol boyu), HAND_FORWARD (yumrugun kabzaya gore
-    kameraya dogru kaymasi; artinca kabza yumrugun arkasinda, azalinca onunde kalir).
+    Birinci sahista standart Minecraft oyuncu kolu cizilir (NexusSwordRenderer.renderHand; vanilla esyalarda kol
+    gorunmez). Kol vanilla'nin bos elde cizdigi kolla ayni geometri, ayni olcek ve ayni durus (ItemInHandRenderer.
+    renderPlayerArm donusum dizisi); oyuncunun kendi skini kullanilir. Tek fark: yumruk kilicin kabzasina oturacak
+    sekilde kaydirilmistir (HAND_GRIP_X; kucultursen el topuza, buyutursen siperlige kayar) ve saldirida kol kilicla
+    birlikte hareket eder. Kolu kapatmak icin NexusSwordRenderer.SHOW_FIRST_PERSON_HAND = false yapin.
   Sesler: assets/portalgun/sounds/nexus_*.ogg (sentezlenmis, ozel)
 
 NEXUS SLASH (Z) VE HUD

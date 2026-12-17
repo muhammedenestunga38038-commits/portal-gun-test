@@ -61,11 +61,9 @@ public class NexusSwordRenderer extends BlockEntityWithoutLevelRenderer {
     private static final float CENTER = 17.6F;     // envanter/yer/cerceve icin kilicin ortasi
     private static final float CRYSTAL_X = 13.0F;  // buyuk kristalin merkezi
 
-    // Birinci sahista kilici tutan el/kol (vanilla esyalarda kol cizilmez). false yaparsaniz kol cizilmez.
+    // Birinci sahista kilici tutan standart Minecraft kolu (vanilla esyalarda kol cizilmez). false: kol cizilmez.
     private static final boolean SHOW_FIRST_PERSON_HAND = true;
-    private static final float HAND_SCALE = 0.55F;     // el/kol kalinligi (1.0 = oyuncunun gercek kolu)
-    private static final float HAND_STRETCH = 1.25F;   // kol boyu uzatmasi: omuz ucu ekranin disinda kalsin (el uzamasin diye az)
-    private static final float HAND_FORWARD = 0.10F;   // yumruk kabzanin KAMERAYA bakan yaninda dursun: kabza avucun icinden gecsin
+    private static final float HAND_GRIP_X = 6.4F;     // elin kabzada tuttugu nokta (yerel x); yumruk siperligin altinda kalir
 
     // ---- sabit geometri: dortgen listeleri (her biri 16 sayi: 4 kose xyz, normal xyz, palet hucresi)
     private static final List<float[]> SOLID = new ArrayList<>();
@@ -211,6 +209,8 @@ public class NexusSwordRenderer extends BlockEntityWithoutLevelRenderer {
 
         ps.pushPose();
         ps.scale(1.0F / 16.0F, 1.0F / 16.0F, 1.0F / 16.0F);
+        // kilic yerel animasyonlarindan (yetenek donusu vb.) once: vanilla el/display donusumleri dahil cerceve
+        Matrix4f viewBase = first ? new Matrix4f(ps.last().pose()) : null;
 
         // Ozel yetenek animasyonu: kabzadan kurulur, one savrulur, yerine oturur (sprite duzleminde)
         if (castAng != 0.0F) {
@@ -238,7 +238,6 @@ public class NexusSwordRenderer extends BlockEntityWithoutLevelRenderer {
         // ---------------- 1) kati geometri (dunya isigi)
         VertexConsumer solid = buffer.getBuffer(RenderType.entityCutoutNoCull(PALETTE));
         PoseStack.Pose pose = ps.last();
-        Matrix4f toView = first ? new Matrix4f(pose.pose()) : null;   // yerel -> kamera uzayi (el yerlesimi icin)
         drawQuads(solid, pose, SOLID, light, 1F, 1F, 1F, 1F);
         if (detail) {
             drawQuads(solid, pose, DSOLID, light, 1F, 1F, 1F, 1F);
@@ -297,18 +296,21 @@ public class NexusSwordRenderer extends BlockEntityWithoutLevelRenderer {
         ps.popPose();
 
         // birinci sahis: kabzayi saran el ve kol (kilic cizimi bittikten sonra, ayri bir poz yigininda)
-        if (toView != null && SHOW_FIRST_PERSON_HAND) {
-            renderHand(toView, buffer, light, ctx == ItemDisplayContext.FIRST_PERSON_LEFT_HAND);
+        if (viewBase != null && SHOW_FIRST_PERSON_HAND) {
+            renderHand(viewBase, swing, buffer, light, ctx == ItemDisplayContext.FIRST_PERSON_LEFT_HAND);
         }
     }
 
+    /** Sallanma olmayan son karedeki "yerel kilic cercevesi -> kamera" matrisi (elin duruş referansi). */
+    private static Matrix4f restView;
+
     /**
-     * Oyuncunun kolunu kilicin kabzasina oturtur: kucuk bir yumruk kabzanin ortasini sarar (kabza yumrugun icinden
-     * gecer; ustte siperlik ve kristal, altta topuz gorunur), on kol sag-alt kosenin disindan gelir.
-     * Konum, kilicin o anki (display + sallanma dahil) matrisinden hesaplanir; boylece display degerleri
-     * degisse ya da kilic sallansa da el kabzada kalir.
+     * Standart Minecraft birinci sahis kolu: vanilla'nin bos elde cizdigi kolla AYNI geometri, ayni olcek (1.0) ve ayni
+     * duruş (ItemInHandRenderer.renderPlayerArm donusum dizisi, sallanmasiz hali). Tek fark, kolun yumrugunun
+     * kilicin kabzasina oturacak sekilde kaydirilmasi; saldirida kol kilicla birlikte rijit hareket eder.
+     * Oyuncunun kendi skini ve kol rengi kullanilir (PlayerRenderer.renderRightHand / renderLeftHand).
      */
-    private static void renderHand(Matrix4f toView, MultiBufferSource buffer, int light, boolean left) {
+    private static void renderHand(Matrix4f viewBase, float swing, MultiBufferSource buffer, int light, boolean left) {
         Minecraft mc = Minecraft.getInstance();
         AbstractClientPlayer player = mc.player;
         if (player == null || player.isInvisible()) {
@@ -318,15 +320,40 @@ public class NexusSwordRenderer extends BlockEntityWithoutLevelRenderer {
         if (!(renderer instanceof PlayerRenderer playerRenderer)) {
             return;
         }
-        Vector3f hand = toView.transformPosition(GRIP_X, 0.0F, 0.0F, new Vector3f());
-        // omuzdan ele yon (kamera uzayi): sol-ust ve one; omuz sag-altta/geride (ekranin altindan cikar)
-        Vector3f dir = new Vector3f(left ? 0.55F : -0.55F, 0.62F, -0.56F).normalize();
-        Quaternionf rot = new Quaternionf().rotateTo(0.0F, 1.0F, 0.0F, dir.x, dir.y, dir.z);
+        if (swing <= 0.0F || restView == null) {
+            restView = new Matrix4f(viewBase);          // sallanmiyorken her kare guncellenir (esya kalkarken de elle birlikte gider)
+        }
+        float f = left ? -1.0F : 1.0F;
+
+        // dinlenme halinde kabzanin kamera uzayindaki yeri ve vanilla kolun yumruk merkezi
+        Matrix4f local = new Matrix4f().translate(8.0F, 8.0F, 8.0F).rotateZ((float) Math.toRadians(45.0))
+                .scale(0.9F).translate(-PIVOT, 0.0F, 0.0F);
+        Vector3f grip = new Matrix4f(restView).mul(local).transformPosition(HAND_GRIP_X, 0.0F, 0.0F, new Vector3f());
+        Matrix4f vanilla = new Matrix4f().translate(f * 0.64000005F, -0.6F, -0.71999997F)
+                .rotateY((float) Math.toRadians(f * 45.0)).translate(f * -1.0F, 3.6F, 3.5F)
+                .rotateZ((float) Math.toRadians(f * 120.0)).rotateX((float) Math.toRadians(200.0))
+                .rotateY((float) Math.toRadians(f * -135.0)).translate(f * 5.6F, 0.0F, 0.0F);
+        // kol kutusunun alt 4 px'i (el) ortasi; sol kolda ayna
+        Vector3f fist = vanilla.transformPosition(-f * 0.375F, 0.625F, 0.0F, new Vector3f());
+        Vector3f shift = grip.sub(fist, new Vector3f());
+
+        // sallanirken: dinlenme cercevesinden simdiki cerceveye rijit donusum (donme + oteleme)
+        Matrix4f rigid = new Matrix4f(viewBase).mul(new Matrix4f(restView).invert());
+        Vector3f t = rigid.getTranslation(new Vector3f());
+        Quaternionf q = rigid.getUnnormalizedRotation(new Quaternionf());
+
         PoseStack arm = new PoseStack();
-        arm.translate(hand.x, hand.y, hand.z + HAND_FORWARD);   // +z kameraya dogru
-        arm.mulPose(rot);
-        arm.scale(HAND_SCALE, HAND_SCALE * HAND_STRETCH, HAND_SCALE);
-        arm.translate(left ? -0.375F : 0.375F, -0.625F, 0.0F);   // yumrugun ortasi kabzanin uzerine gelsin
+        arm.translate(t.x, t.y, t.z);
+        arm.mulPose(q);
+        arm.translate(shift.x, shift.y, shift.z);
+        // --- ItemInHandRenderer.renderPlayerArm (1.20.1), sallanma ve esya kalkma terimleri sifir ---
+        arm.translate(f * 0.64000005F, -0.6F, -0.71999997F);
+        arm.mulPose(Axis.YP.rotationDegrees(f * 45.0F));
+        arm.translate(f * -1.0F, 3.6F, 3.5F);
+        arm.mulPose(Axis.ZP.rotationDegrees(f * 120.0F));
+        arm.mulPose(Axis.XP.rotationDegrees(200.0F));
+        arm.mulPose(Axis.YP.rotationDegrees(f * -135.0F));
+        arm.translate(f * 5.6F, 0.0F, 0.0F);
         if (left) {
             playerRenderer.renderLeftHand(arm, buffer, light, player);
         } else {
