@@ -83,5 +83,10 @@
   "tooltip.portalgun.sword.locked": "C, X, V: kilitli",
   "subtitles.portalgun.nexus_slash_charge": "Nexus Slash enerji toplar",
   "subtitles.portalgun.nexus_slash_cast": "Nexus Slash havayı yarar",
-  "subtitles.portalgun.nexus_slash_impact": "Nexus Slash gerçekliği parçalar"
+  "subtitles.portalgun.nexus_slash_impact": "Nexus Slash gerçekliği parçalar",
+  "tooltip.portalgun.sword.shield": "Shift + sağ tık (basılı tut): Boyutsal Kalkan (hasarı %s%% azaltır, bekleme: %s sn)",
+  "message.portalgun.shield_cooldown": "Sağ tık yetenekleri yeniden doluyor",
+  "subtitles.portalgun.nexus_shield_form": "Boyutsal Kalkan açılır",
+  "subtitles.portalgun.nexus_shield_hit": "Boyutsal Kalkan darbeyi emer",
+  "subtitles.portalgun.nexus_shield_close": "Boyutsal Kalkan çöker"
 }

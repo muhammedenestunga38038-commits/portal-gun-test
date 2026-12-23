@@ -36,6 +36,9 @@ public final class NexusStrikeFx {
     private static final ResourceLocation STREAK = tex("fx_streak");
     private static final ResourceLocation SHARD = tex("fx_shard");
     private static final ResourceLocation FLASH = tex("fx_flash");
+    static final ResourceLocation HEX_FILL = tex("fx_hex_fill");
+    static final ResourceLocation HEX_LINE = tex("fx_hex_line");
+    static final ResourceLocation CRACK_TEX = tex("nexus_crack");
 
     private static final int MAX_ACTIVE = 12;
     private static final int[] LIFE = {10, 12, 14};
@@ -208,7 +211,7 @@ public final class NexusStrikeFx {
     // ================================================================== cizim
 
     /** Tek bir render tipi icin toplanan kose verisi (x y z u v r g b a). Tipler ortak yaziciyi paylastigindan sirayla cizilir. */
-    private static final class Layer {
+    static final class Layer {
         float[] d = new float[9 * 512];
         int n = 0;
 
@@ -243,21 +246,25 @@ public final class NexusStrikeFx {
         }
     }
 
-    private static final Layer DARK = new Layer();       // koyu mor serit govdesi (yari saydam)
-    private static final Layer BODY = new Layer();       // kristal parcalar (yari saydam)
-    private static final Layer GLOW = new Layer();       // enerji seritleri (toplamali)
-    private static final Layer SPARK = new Layer();      // kivilcim parcalari (toplamali)
-    private static final Layer FLARE = new Layer();      // parlamalar (toplamali)
+    // Ortak cizim katmanlari: NexusShieldFx ve NexusSlashFx de ayni gecis icinde bunlari kullanir
+    static final Layer DARK = new Layer();       // koyu mor serit govdesi (yari saydam)
+    static final Layer BODY = new Layer();       // kristal parcalar (yari saydam)
+    static final Layer GLOW = new Layer();       // enerji seritleri (toplamali)
+    static final Layer SPARK = new Layer();      // kivilcim parcalari (toplamali)
+    static final Layer FLARE = new Layer();      // parlamalar (toplamali)
+    static final Layer HEXD = new Layer();       // kalkan altigen hucre dolgusu (yari saydam)
+    static final Layer HEXL = new Layer();       // kalkan altigen cizgileri (toplamali)
+    static final Layer CRACK = new Layer();      // Z carpma catlak dokusu (toplamali)
 
-    private static double cx;
-    private static double cy;
-    private static double cz;
-    private static float lx;
-    private static float ly;
-    private static float lz;
-    private static float ux;
-    private static float uy;
-    private static float uz;
+    static double cx;
+    static double cy;
+    static double cz;
+    static float lx;
+    static float ly;
+    static float lz;
+    static float ux;
+    static float uy;
+    static float uz;
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
@@ -272,9 +279,6 @@ public final class NexusStrikeFx {
         }
         double now = level.getGameTime() + event.getPartialTick();
         ACTIVE.removeIf(f -> now - f.start >= f.life);
-        if (ACTIVE.isEmpty()) {
-            return;
-        }
         Camera cam = event.getCamera();
         Vec3 cp = cam.getPosition();
         cx = cp.x;
@@ -299,50 +303,58 @@ public final class NexusStrikeFx {
             }
         }
 
+        // Boyutsal Kalkan ve Nexus Slash (Z) ayni gecis ve ayni katmanlarla cizilir
+        float partial = (float) event.getPartialTick();
+        NexusShieldFx.draw(mc.level, now, partial);
+        NexusSlashFx.draw(mc.level, now, partial);
+
         Matrix4f m = event.getPoseStack().last().pose();
         MultiBufferSource.BufferSource bs = mc.renderBuffers().bufferSource();
         DARK.flush(bs, PortalRenderTypes.fxDark(STREAK), m);
         BODY.flush(bs, PortalRenderTypes.fxDark(SHARD), m);
+        HEXD.flush(bs, PortalRenderTypes.fxDark(HEX_FILL), m);
         GLOW.flush(bs, PortalRenderTypes.fxAdd(STREAK), m);
+        HEXL.flush(bs, PortalRenderTypes.fxAdd(HEX_LINE), m);
+        CRACK.flush(bs, PortalRenderTypes.fxAdd(CRACK_TEX), m);
         SPARK.flush(bs, PortalRenderTypes.fxAdd(SHARD), m);
         FLARE.flush(bs, PortalRenderTypes.fxAdd(FLASH), m);
     }
 
     // ------------------------------------------------------------------ yardimcilar
 
-    private static double clamp01(double x) {
+    static double clamp01(double x) {
         return x < 0.0 ? 0.0 : (x > 1.0 ? 1.0 : x);
     }
 
-    private static double easeOut(double x) {
+    static double easeOut(double x) {
         double c = clamp01(x);
         double k = 1.0 - c;
         return 1.0 - k * k * k;
     }
 
-    private static double easeInOut(double x) {
+    static double easeInOut(double x) {
         double c = clamp01(x);
         return c * c * (3.0 - 2.0 * c);
     }
 
     /** Omur sonuna dogru solma: from'a kadar 1, sonra 0'a duser. */
-    private static float fade(double p, double from) {
+    static float fade(double p, double from) {
         return p <= from ? 1.0F : (float) Math.pow(1.0 - (p - from) / (1.0 - from), 1.3);
     }
 
     // seridin noktalari (dunya uzayi): konum, yari genislik, alfa carpani
-    private static final int MAXP = 64;
-    private static final double[] PX = new double[MAXP];
-    private static final double[] PY = new double[MAXP];
-    private static final double[] PZ = new double[MAXP];
-    private static final float[] PW0 = new float[MAXP];   // birim profil
-    private static final float[] PA = new float[MAXP];
+    static final int MAXP = 64;
+    static final double[] PX = new double[MAXP];
+    static final double[] PY = new double[MAXP];
+    static final double[] PZ = new double[MAXP];
+    static final float[] PW0 = new float[MAXP];   // birim profil
+    static final float[] PA = new float[MAXP];
     private static final double[] SX = new double[MAXP];
     private static final double[] SY = new double[MAXP];
     private static final double[] SZ = new double[MAXP];
 
     /** Seridi, kameraya donuk genislikle katman verisine ekler. wScale: birim profile carpilan gercek genislik. */
-    private static void ribbon(Layer layer, int n, double wScale, float r, float g, float b, float alpha) {
+    static void ribbon(Layer layer, int n, double wScale, float r, float g, float b, float alpha) {
         for (int i = 0; i < n; i++) {
             int i0 = Math.max(i - 1, 0);
             int i1 = Math.min(i + 1, n - 1);
@@ -374,7 +386,7 @@ public final class NexusStrikeFx {
     }
 
     /** Uc katmanli enerji seridi: koyu mor govde, mor parlama, beyaz cekirdek. Noktalar PX..PZ ve PW0'da hazir olmali. */
-    private static void layers(int n, double w, float alpha, boolean withDark) {
+    static void layers(int n, double w, float alpha, boolean withDark) {
         if (withDark) {
             ribbon(DARK, n, w * 1.6, 0.11F, 0.02F, 0.24F, alpha * 0.85F);
         }
@@ -383,7 +395,7 @@ public final class NexusStrikeFx {
     }
 
     /** Daire/sarmal yay: tail'den head'e dogru noktalar. Uclar sivrilir, kafa tarafi (head) hafif kalin. */
-    private static int fillArc(Vec3 ctr, Vec3 p1, Vec3 p2, double r0, double r1, double aTail, double aHead, int n) {
+    static int fillArc(Vec3 ctr, Vec3 p1, Vec3 p2, double r0, double r1, double aTail, double aHead, int n) {
         for (int i = 0; i < n; i++) {
             double s = i / (double) (n - 1);
             double a = aTail + (aHead - aTail) * s;
@@ -401,7 +413,7 @@ public final class NexusStrikeFx {
     }
 
     /** Hafif kavisli dogru parcasi: t0..t1 (-1..1) araligi. */
-    private static int fillLine(Vec3 ctr, Vec3 dir, Vec3 perp, double half, double t0, double t1, double bow, int n) {
+    static int fillLine(Vec3 ctr, Vec3 dir, Vec3 perp, double half, double t0, double t1, double bow, int n) {
         for (int i = 0; i < n; i++) {
             double s = i / (double) (n - 1);
             double t = t0 + (t1 - t0) * s;
@@ -417,7 +429,7 @@ public final class NexusStrikeFx {
     }
 
     /** Sivri kristal parca: base'ten dir yonunde len uzunlugunda, wid yari genislikte. */
-    private static void shard(Layer layer, Vec3 base, double dx, double dy, double dz, double len, double wid,
+    static void shard(Layer layer, Vec3 base, double dx, double dy, double dz, double len, double wid,
                               float r, float g, float b, float a) {
         double bx = base.x - cx, by = base.y - cy, bz = base.z - cz;
         double sx = dy * (-bz) - dz * (-by);
@@ -441,7 +453,7 @@ public final class NexusStrikeFx {
     }
 
     /** Kameraya donuk dort uclu parlama. */
-    private static void flash(Vec3 pos, double size, double rot, float r, float g, float b, float a) {
+    static void flash(Vec3 pos, double size, double rot, float r, float g, float b, float a) {
         if (a <= 0.01F) {
             return;
         }
@@ -685,7 +697,7 @@ public final class NexusStrikeFx {
         }
     }
 
-    private static double smooth(double x) {
+    static double smooth(double x) {
         double c = clamp01(x);
         return c * c * (3.0 - 2.0 * c);
     }

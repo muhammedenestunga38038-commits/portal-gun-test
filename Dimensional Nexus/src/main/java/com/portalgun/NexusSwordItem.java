@@ -35,7 +35,18 @@ public class NexusSwordItem extends SwordItem {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (player.getCooldowns().isOnCooldown(this)) {
+            if (player.isShiftKeyDown() && level.isClientSide) {
+                player.displayClientMessage(Component.translatable("message.portalgun.shield_cooldown"), true);
+            }
             return InteractionResultHolder.fail(stack);
+        }
+        if (player.isShiftKeyDown()) {
+            // Boyutsal Kalkan: Shift + sag tik basili tutma (NexusShield). Normal sag tik Nexus Dalgasi olarak kaldi.
+            player.startUsingItem(hand);
+            if (level instanceof ServerLevel serverLevel) {
+                NexusShield.onStart(serverLevel, player);
+            }
+            return InteractionResultHolder.consume(stack);
         }
         if (level instanceof ServerLevel serverLevel) {
             // Sunucu yetkili: dalga, hasar ve bekleme suresi yalnizca burada islenir
@@ -50,6 +61,12 @@ public class NexusSwordItem extends SwordItem {
             SwordState.cast(level.getGameTime()); // sadece animasyon
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+    }
+
+    /** Kalkan en fazla bu kadar tik acik kalir (esya kullanma suresi). Dalga ve yetenekler etkilenmez. */
+    @Override
+    public int getUseDuration(ItemStack stack) {
+        return NexusConfig.shieldMaxTicks();
     }
 
     /**
@@ -103,6 +120,8 @@ public class NexusSwordItem extends SwordItem {
                 Component.translatable("ability.portalgun.z.name"),
                 String.format("%.1f", NexusConfig.slashDamage() / 2.0),
                 NexusConfig.slashCooldownTicks() / 20).withStyle(ChatFormatting.LIGHT_PURPLE));
+        tooltip.add(Component.translatable("tooltip.portalgun.sword.shield",
+                Math.round(NexusConfig.shieldReduction() * 100.0), NexusConfig.shieldCooldownTicks() / 20).withStyle(ChatFormatting.LIGHT_PURPLE));
         tooltip.add(Component.translatable("tooltip.portalgun.sword.locked").withStyle(ChatFormatting.DARK_GRAY));
     }
 
@@ -114,10 +133,17 @@ public class NexusSwordItem extends SwordItem {
                 return NexusSwordRenderer.getInstance();
             }
 
-            /** Z enerji yuklenirken (3. sahis) kol yukari kalkar; aksi halde vanilla kilic tutusu. */
+            /**
+             * 3. sahis kol pozlari: Boyutsal Kalkan (iki kol one acik, ozel durus) ve Z enerji yuklenirken (kol yukari);
+             * aksi halde vanilla kilic tutusu.
+             */
             @Override
             public HumanoidModel.ArmPose getArmPose(LivingEntity entity, InteractionHand hand, ItemStack itemStack) {
-                double now = entity.level().getGameTime() + net.minecraft.client.Minecraft.getInstance().getFrameTime();
+                float partial = net.minecraft.client.Minecraft.getInstance().getFrameTime();
+                if (NexusShieldFx.raise(entity, partial) > 0.001F) {
+                    return ClientSwordPose.GUARD;
+                }
+                double now = entity.level().getGameTime() + partial;
                 return SwordState.windupProgress(entity.getId(), now) >= 0.0F ? ClientSwordPose.WINDUP : null;
             }
         });

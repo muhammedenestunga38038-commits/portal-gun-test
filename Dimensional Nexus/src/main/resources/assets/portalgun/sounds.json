@@ -142,5 +142,32 @@
         "volume": 1.0
       }
     ]
+  },
+  "nexus_shield_form": {
+    "subtitle": "subtitles.portalgun.nexus_shield_form",
+    "sounds": [
+      {
+        "name": "portalgun:nexus_shield_form",
+        "volume": 1.0
+      }
+    ]
+  },
+  "nexus_shield_hit": {
+    "subtitle": "subtitles.portalgun.nexus_shield_hit",
+    "sounds": [
+      {
+        "name": "portalgun:nexus_shield_hit",
+        "volume": 1.0
+      }
+    ]
+  },
+  "nexus_shield_close": {
+    "subtitle": "subtitles.portalgun.nexus_shield_close",
+    "sounds": [
+      {
+        "name": "portalgun:nexus_shield_close",
+        "volume": 1.0
+      }
+    ]
   }
 }

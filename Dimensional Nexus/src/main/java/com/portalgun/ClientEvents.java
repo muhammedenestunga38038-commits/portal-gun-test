@@ -185,6 +185,23 @@ public class ClientEvents {
         }
     }
 
+    /** Yakinda bir Nexus Slash (Z) yere/duvara carptiginda kisa kamera titremesi (kilic elde olmasa da). */
+    @SubscribeEvent
+    public static void onSlashShake(ViewportEvent.ComputeCameraAngles event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || mc.screen != null) {
+            return;
+        }
+        float sh = NexusSlashFx.shake((float) event.getPartialTick());
+        if (sh <= 0.0F) {
+            return;
+        }
+        double t = (mc.level.getGameTime() + event.getPartialTick()) * 1.9;
+        event.setPitch(event.getPitch() + sh * 1.1F * (float) Math.sin(t * 1.7));
+        event.setYaw(event.getYaw() + sh * 0.8F * (float) Math.sin(t * 2.3 + 1.0));
+        event.setRoll(event.getRoll() + sh * 1.4F * (float) Math.sin(t * 2.9 + 2.0));
+    }
+
     private static boolean cameraKickAllowed(Minecraft mc) {
         return mc.player != null && mc.level != null && mc.screen == null
                 && mc.options.getCameraType().isFirstPerson() && !PortalGunItem.heldGun(mc.player).isEmpty();

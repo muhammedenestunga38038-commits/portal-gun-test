@@ -83,5 +83,10 @@
   "tooltip.portalgun.sword.locked": "C, X, V: locked",
   "subtitles.portalgun.nexus_slash_charge": "Nexus Slash gathers energy",
   "subtitles.portalgun.nexus_slash_cast": "Nexus Slash tears through the air",
-  "subtitles.portalgun.nexus_slash_impact": "Nexus Slash shatters reality"
+  "subtitles.portalgun.nexus_slash_impact": "Nexus Slash shatters reality",
+  "tooltip.portalgun.sword.shield": "Shift + hold Right Click: Dimensional Shield (reduces damage by %s%%, cooldown: %s s)",
+  "message.portalgun.shield_cooldown": "Right-click abilities are recharging",
+  "subtitles.portalgun.nexus_shield_form": "Dimensional Shield unfolds",
+  "subtitles.portalgun.nexus_shield_hit": "Dimensional Shield absorbs a blow",
+  "subtitles.portalgun.nexus_shield_close": "Dimensional Shield collapses"
 }

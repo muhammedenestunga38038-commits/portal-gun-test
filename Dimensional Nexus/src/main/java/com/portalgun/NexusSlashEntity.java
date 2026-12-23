@@ -4,7 +4,6 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -31,7 +30,8 @@ import net.minecraftforge.network.NetworkHooks;
 /**
  * Z - Nexus Slash (Boyutsal Kesik): oyuncunun onunden firlayan genis, kavisli boyutsal enerji kesigi.
  * Faz 0 = ucus (delerek ilerler, yolundaki herkese vurur), Faz 1 = carpisma (catlaklar + patlama, ~0.7 sn).
- * Hasar, carpisma ve patlama YALNIZCA sunucuda hesaplanir; istemci sadece goruntu (hareket, parcacik, cizim).
+ * Hasar, carpisma ve patlama YALNIZCA sunucuda hesaplanir; istemci sadece hareket eder. Gorunum tamamen NexusSlashFx'te
+ * (vanilla parcacik kullanilmaz).
  * Hasar/menzil/genislik/itme NexusConfig'deki "nexus_slash" bolumunden okunur (normal saldiridan bagimsiz).
  */
 public class NexusSlashEntity extends Entity {
@@ -88,8 +88,6 @@ public class NexusSlashEntity extends Entity {
 
         level.playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.NEXUS_SLASH_CAST.get(),
                 SoundSource.PLAYERS, 1.0F, 1.0F);
-        level.sendParticles(NexusFx.NEON, pos.x, pos.y, pos.z, 18, 0.7, 0.3, 0.7, 0.06);
-        level.sendParticles(ParticleTypes.END_ROD, pos.x, pos.y, pos.z, 10, 0.6, 0.2, 0.6, 0.08);
     }
 
     @Override
@@ -102,7 +100,6 @@ public class NexusSlashEntity extends Entity {
             if (phase == 0) {
                 Vec3 v = getDeltaMovement();
                 setPos(getX() + v.x, getY() + v.y, getZ() + v.z);
-                clientTrail();
             }
             return;
         }
@@ -159,9 +156,6 @@ public class NexusSlashEntity extends Entity {
             target.knockback(knock, -dir.x, -dir.z);
             target.setDeltaMovement(target.getDeltaMovement().add(0.0, 0.3, 0.0));
             target.hurtMarked = true;
-            double y = target.getY() + target.getBbHeight() * 0.5;
-            sl.sendParticles(NexusFx.PURPLE, target.getX(), y, target.getZ(), 16, 0.4, 0.45, 0.4, 0.06);
-            sl.sendParticles(ParticleTypes.END_ROD, target.getX(), y, target.getZ(), 8, 0.35, 0.4, 0.35, 0.12);
             sl.playSound(null, target.getX(), target.getY(), target.getZ(), ModSounds.NEXUS_HIT.get(),
                     SoundSource.PLAYERS, 0.9F, 0.8F);
         }
@@ -185,50 +179,6 @@ public class NexusSlashEntity extends Entity {
             }
         }
         sl.playSound(null, p.x, p.y, p.z, ModSounds.NEXUS_SLASH_IMPACT.get(), SoundSource.PLAYERS, 1.1F, 1.0F);
-        sl.sendParticles(NexusFx.NEON, p.x, p.y, p.z, 30, r * 0.5, 0.4, r * 0.5, 0.1);
-        sl.sendParticles(ParticleTypes.REVERSE_PORTAL, p.x, p.y, p.z, 20, r * 0.4, 0.4, r * 0.4, 0.25);
-    }
-
-    /** Istemci: ucus sirasinda yay boyunca iz (az ve ucuz: FPS dostu). */
-    private void clientTrail() {
-        Vec3 vel = getDeltaMovement();
-        Vec3 fwd = new Vec3(vel.x, 0.0, vel.z);
-        if (fwd.lengthSqr() < 1.0E-4) {
-            return;
-        }
-        fwd = fwd.normalize();
-        Vec3 right = fwd.cross(new Vec3(0.0, 1.0, 0.0));
-        double w = NexusConfig.slashWidth() * 0.5 * (0.8 + 0.04 * this.tickCount);
-        for (int k = -2; k <= 2; k++) {
-            double s = k / 2.0;
-            Vec3 p = position().add(right.scale(s * w)).subtract(fwd.scale(s * s * w * 0.5));
-            level().addParticle((k + this.tickCount) % 2 == 0 ? NexusFx.NEON : NexusFx.PURPLE, p.x, p.y, p.z, 0.0, 0.0, 0.0);
-        }
-        if (this.tickCount % 2 == 0) {
-            Vec3 p = position().subtract(fwd.scale(0.5));
-            level().addParticle(ParticleTypes.END_ROD, p.x, p.y, p.z, vel.x * 0.05, 0.02, vel.z * 0.05);
-        }
-    }
-
-    /** Istemci: carpisma fazina gecince bir kerelik patlama (senkron veri degisince). */
-    @Override
-    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
-        super.onSyncedDataUpdated(key);
-        if (level().isClientSide && DATA_PHASE.equals(key) && getPhase() == 1) {
-            double r = NexusConfig.slashImpactRadius();
-            for (int i = 0; i < 24; i++) {
-                double a = Math.PI * 2.0 * i / 24.0;
-                double sp = 0.18 + level().random.nextDouble() * 0.12;
-                level().addParticle(ParticleTypes.END_ROD, getX(), getY() + 0.1, getZ(),
-                        Math.cos(a) * sp, 0.08 + level().random.nextDouble() * 0.2, Math.sin(a) * sp);
-            }
-            for (int i = 0; i < 18; i++) {
-                double a = level().random.nextDouble() * Math.PI * 2.0;
-                double rr = level().random.nextDouble() * r;
-                level().addParticle(NexusFx.PURPLE, getX() + Math.cos(a) * rr, getY() + 0.1, getZ() + Math.sin(a) * rr,
-                        0.0, 0.05 + level().random.nextDouble() * 0.1, 0.0);
-            }
-        }
     }
 
     @Override

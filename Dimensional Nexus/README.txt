@@ -59,10 +59,12 @@ NEXUS SWORD (v6)
   Tarif: 4 ametist kuresi + ender incisi + netherite kulcesi + aglayan obsidyen (AEA / ANA / _O_) -> Nexus Sword
   Saldiri hasari 11, dayaniklilik 4500, saldiri hizi 1.8 (NexusTier.java)
   Sol tik: normal saldiri + anime tarzi kesis efekti (asagida)
-  Sag tik: Nexus Dalgasi (ileri giden mor hilal, sunucuda hasar verir, bekleme suresi var)
+  Sag tik: Nexus Dalgasi (ileri giden mor hilal, sunucuda hasar verir, bekleme suresi var). Egilirken (Shift) calismaz.
+  Shift + sag tik (basili tut): Boyutsal Kalkan (asagida)
   Z: Nexus Slash / Boyutsal Kesik (asagida)
   Ayarlar: config/dimensional-nexus-common.toml
     [nexus_sword]  waveDamage, waveCooldownTicks, waveRange, waveWidth, waveKnockback
+    [nexus_shield] shieldReduction, shieldFormingReduction, shieldMaxTicks, shieldCooldownTicks
     [nexus_slash]  slashDamage (18 = 9 kalp), slashCooldownTicks (200 = 10 sn), slashWindupTicks, slashRange,
                    slashWidth, slashKnockback, slashImpactRadius
     Not: bu dosya ilk calistirmada olusur; sonradan degisen varsayilanlar var olan dosyaya islemez.
@@ -91,24 +93,40 @@ NEXUS SWORD (v6)
     kalsin diye yalnizca konum ve olcek kucuk olcude ayarlandi. Ucuncu sahista kilic buyutuldu. Ayarlar
     assets/portalgun/models/item/nexus_sword.json "display" icinde: firstperson_* (1. sahis) ve thirdperson_*
     (3. sahis) birbirinden bagimsiz. scale = boyut, translation = konum, rotation = aci.
-    Birinci sahista standart Minecraft oyuncu kolu cizilir (NexusSwordRenderer.renderHand; vanilla esyalarda kol
-    gorunmez). Kol vanilla'nin bos elde cizdigi kolla ayni geometri, ayni olcek ve ayni durus (ItemInHandRenderer.
-    renderPlayerArm donusum dizisi); oyuncunun kendi skini kullanilir. Tek fark: yumruk kilicin kabzasina oturacak
-    sekilde kaydirilmistir (HAND_GRIP_X; kucultursen el topuza, buyutursen siperlige kayar) ve saldirida kol kilicla
-    birlikte hareket eder. Kolu kapatmak icin NexusSwordRenderer.SHOW_FIRST_PERSON_HAND = false yapin.
   Sesler: assets/portalgun/sounds/nexus_*.ogg (sentezlenmis, ozel)
 
+BOYUTSAL KALKAN (Shift + sag tik basili tut)
+  Sag tik Nexus Dalgasi'na ait kaldigi icin kalkan egilirken (Shift) baslar ve sag tik basili tutuldukca acik kalir.
+  Birakinca ya da sure (shieldMaxTicks, 6 sn) dolunca kapanir. Kapaninca esyanin ortak sag tik beklemesi baslar
+  (shieldCooldownTicks; hotbar'daki kilic ikonu da kararir; dalga da bu sure kullanilamaz).
+  Koruma (sunucuda, LivingHurtEvent; cok oyunculuda dogru calisir; /kill ve bosluk gibi her seyi asan hasar haric):
+    - Olusma (ilk 10 tik): shieldFormingReduction (%25) kismi korumadan shieldReduction (%60) tam korumaya yukselir
+    - Acik: shieldReduction. Arkadan gelen hasarda koruma yariya duser (kalkan onde durur)
+    - Kapanma (8 tik): yeniden kismi koruma
+  Durum oyunun kendi "esya kullanma" durumundan turetilir; yeni ag paketi yoktur, herkes ayni kalkani gorur.
+  Gorunum (NexusShieldFx): kilicin onunde altigen hucreli, yarisaydam enerji levhasi (iki katman, ters yonde akar),
+  parlayan iki katli kenar, doner rune yaylari, kenardan cikan kristal parcalar, yanip sonen yildizlar. Olusurken merkezden
+  parlak bir on kenarla acilir ve tasarak oturur; hasar emince dalga ve parlama; kapanirken merkeze cokup parlar.
+  Ozel durus: 3. sahista iki kol one acik (ClientSwordPose.GUARD), 1. sahista kilic kabzasi etrafinda dikilir.
+  Kalkan acikken oyunun esya kullanma yavaslamasi gecerlidir (yurume yavaslar, kosulamaz).
+
 NEXUS SLASH (Z) VE HUD
-  Z tusuna basinca kilic enerji toplar (yukleme animasyonu), kisa sure sonra savurur ve kavisli bir enerji kesigi
+  Z tusuna basinca kilic enerji toplar (yukleme animasyonu), kisa sure sonra savurur ve genis bir enerji kesigi
   ileri gider. Bir yuzeye veya varliga carpinca gerceklik catlaklari ve enerji halkasi cikar.
   Hasar, bekleme suresi ve carpisma SUNUCUDA hesaplanir; efektler yalnizca gorsel. HUD'daki bekleme sayaci
   sunucudan gelen gercek sureyi gosterir. Bekleme bitmeden tekrar basilirsa sunucu istegi reddeder.
+  GORUNUM (NexusSlashFx; vanilla parcacik KULLANILMAZ, NexusStrikeFx ile ayni serit/kristal/parlama altyapisi):
+    Ucus: uc katli genis yay, onunde dikey yarik, arkada hayalet yaylar, kanat uclarindan seritler, arkaya akan kristal
+      parcalar, firlatma halkasi ve parlamasi, yolundaki canlilarda kisa capraz kesik parlamasi.
+    Carpisma: yuzeye yayilan catlak dokusu, buyuyen parlak catlak aglari ve dallar, sok halkalari, yuzeyden firlayan
+      koyu kristaller, isik sutunlari, savrulan enkaz, anime tarzi dis cizgileri, buyuk parlama; catlaklar ~2.3 sn solar.
+      Yakindaki oyuncuda kisa kamera titremesi. Sesler yeniden sentezlendi (nexus_slash_cast / impact).
   Tuslar: Z, C, X, V (Ayarlar > Kontroller > "Dimensional Nexus"; yalnizca kilic elindeyken calisir,
   baska tusla cakisirsa Minecraft cakisma uyarisi verir). Su an yalnizca Z aktif; C, X, V gorunur ama kilitli.
-  HUD yalnizca Nexus Sword ana eldeyken cizilir: sol ustte baslik, ust ortada yetenek
-  afisi (yetenek kullanilinca), sol altta bildirim, alt ortada 4 yetenek paneli ve iki yaninda can/zirh/aclik
-  cubuklari. Bu sirada vanilla kalp/zirh/aclik ve efekt simgeleri gizlenir; yaratici modda can/zirh/aclik
-  gizli kalir, yetenek paneli gorunur. Tus etiketleri Kontroller'deki atamaya gore guncellenir.
-  Kod: NexusAbilities (sunucu), NexusSlashEntity / NexusSlashRenderer, SwordState + ClientSwordPose (animasyon),
-  NexusHud + HudState (arayuz), shaders/core/nexus_slash.* (shader yuklenemezse dokulu yedek devreye girer).
-  Ag protokolu surumu 5 (eski surumle ayni sunucuya baglanilamaz).
+  HUD yalnizca Nexus Sword ana eldeyken cizilir: sol ustte baslik, ust ortada yetenek afisi (yetenek kullanilinca),
+  sol altta bildirim, alt ortada 4 yetenek paneli ve iki yaninda can/zirh/aclik cubuklari. Bu sirada vanilla
+  kalp/zirh/aclik ve efekt simgeleri gizlenir; yaratici modda can/zirh/aclik gizli kalir, yetenek paneli gorunur.
+  Tus etiketleri Kontroller'deki atamaya gore guncellenir.
+  Kod: NexusAbilities (sunucu), NexusSlashEntity (hareket/hasar), NexusSlashFx (gorunum), SwordState + ClientSwordPose
+  (animasyon), NexusHud + HudState (arayuz).
+  Ag protokolu surumu 6 (eski surumle ayni sunucuya baglanilamaz).

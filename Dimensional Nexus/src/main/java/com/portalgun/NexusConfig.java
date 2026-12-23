@@ -26,6 +26,11 @@ public final class NexusConfig {
     public static final ForgeConfigSpec.DoubleValue RING_TOTAL_DAMAGE;
     public static final ForgeConfigSpec.DoubleValue RING_SEEK_RADIUS;
     public static final ForgeConfigSpec.IntValue RING_COOLDOWN_TICKS;
+    // Sag tik savunma yetenegi: Boyutsal Kalkan (Shift + sag tik basili tutma)
+    public static final ForgeConfigSpec.DoubleValue SHIELD_REDUCTION;
+    public static final ForgeConfigSpec.DoubleValue SHIELD_FORMING_REDUCTION;
+    public static final ForgeConfigSpec.IntValue SHIELD_MAX_TICKS;
+    public static final ForgeConfigSpec.IntValue SHIELD_COOLDOWN_TICKS;
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
@@ -66,6 +71,16 @@ public final class NexusConfig {
                 .defineInRange("ringSeekRadius", 8.0, 1.0, 24.0);
         RING_COOLDOWN_TICKS = b.comment("Iki Energy Ring hasari arasindaki en kisa sure (tik). Hizli tiklayarak hasar kasilmasini engeller.")
                 .defineInRange("ringCooldownTicks", 30, 0, 400);
+        b.pop();
+        b.push("nexus_shield");
+        SHIELD_REDUCTION = b.comment("Kalkan tamamen acikken onden gelen hasarin engellenen orani (0.6 = %60). Arkadan gelen hasarda yariya duser.")
+                .defineInRange("shieldReduction", 0.6, 0.0, 0.95);
+        SHIELD_FORMING_REDUCTION = b.comment("Kalkan olusurken ve kapanirken sagladigi kismi koruma orani.")
+                .defineInRange("shieldFormingReduction", 0.25, 0.0, 0.95);
+        SHIELD_MAX_TICKS = b.comment("Kalkanin en uzun acik kalma suresi (tik; 20 tik = 1 saniye). Sonunda kendiliginden kapanir.")
+                .defineInRange("shieldMaxTicks", 120, 20, 1200);
+        SHIELD_COOLDOWN_TICKS = b.comment("Kalkan kapandiktan sonraki bekleme suresi (tik). Esyanin ortak sag tik beklemesidir: Nexus Dalgasi da bu sure boyunca kullanilamaz.")
+                .defineInRange("shieldCooldownTicks", 100, 0, 2400);
         b.pop();
         SPEC = b.build();
     }
@@ -199,6 +214,38 @@ public final class NexusConfig {
             return RING_COOLDOWN_TICKS.get();
         } catch (IllegalStateException e) {
             return 30;
+        }
+    }
+
+    public static double shieldReduction() {
+        try {
+            return SHIELD_REDUCTION.get();
+        } catch (IllegalStateException e) {
+            return 0.6;
+        }
+    }
+
+    public static double shieldFormingReduction() {
+        try {
+            return SHIELD_FORMING_REDUCTION.get();
+        } catch (IllegalStateException e) {
+            return 0.25;
+        }
+    }
+
+    public static int shieldMaxTicks() {
+        try {
+            return SHIELD_MAX_TICKS.get();
+        } catch (IllegalStateException e) {
+            return 120;
+        }
+    }
+
+    public static int shieldCooldownTicks() {
+        try {
+            return SHIELD_COOLDOWN_TICKS.get();
+        } catch (IllegalStateException e) {
+            return 100;
         }
     }
 }
